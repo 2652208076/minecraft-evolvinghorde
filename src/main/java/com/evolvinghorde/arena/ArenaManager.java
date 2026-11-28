@@ -26,15 +26,11 @@ import net.minecraftforge.network.PacketDistributor;
 /**
  * 决斗场主循环：刷波、清波结算、金币发放、计分板同步、购买校验。
  *
- * 波次难度不是手调的：每只僵尸的基因组都从世界基因池里抽，所以"第几波"本身
- * 就等于"这个世界进化了多久"——玩家在决斗场里打到第 20 波的时候，
- * 面对的就是外面世界里同样第 20 代的产物。
+ * 所有数量与间距都读配置（{@code arena} 分组），代码里不留常数：
+ * 波次上限、每波基数、刷怪节奏、清波奖励、刷怪环位置、判定余量全部可调。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ArenaManager {
-
-    private static final int MAX_WAVE = 12;
-    private static final int SPAWN_INTERVAL = 8;
 
     private ArenaManager() {
     }
@@ -51,7 +47,7 @@ public final class ArenaManager {
             return;
         }
         if (data.pending > 0) {
-            if (level.getGameTime() % SPAWN_INTERVAL == 0) {
+            if (level.getGameTime() % EHConfig.arenaSpawnInterval() == 0) {
                 spawnOne(level, data);
                 data.pending--;
                 data.setDirty();
@@ -81,7 +77,7 @@ public final class ArenaManager {
     }
 
     public static void startWave(ServerLevel level, ArenaData data) {
-        int count = Math.min(MAX_WAVE, 3 + data.wave);
+        int count = Math.min(EHConfig.arenaWaveCap(), EHConfig.arenaWaveBase() + data.wave);
         data.pending = count;
         data.gapTicks = 0;
         data.setDirty();
@@ -94,7 +90,7 @@ public final class ArenaManager {
             return;
         }
         if (data.wave == 0) {
-            data.wave = 1;
+            data.wave = Math.max(1, EHConfig.arenaFirstWave());
         }
         data.active = true;
         data.gapTicks = 0;
@@ -112,20 +108,21 @@ public final class ArenaManager {
     }
 
     private static boolean zombiesAlive(ServerLevel level, ArenaData data) {
-        AABB box = new AABB(data.center()).inflate(data.radius + 4, 16.0D, data.radius + 4);
+        AABB box = new AABB(data.center()).inflate(data.radius + EHConfig.arenaKillMargin(),
+                EHConfig.arenaScanHeight(), data.radius + EHConfig.arenaKillMargin());
         return !level.getEntitiesOfClass(EvolvingZombie.class, box, Entity::isAlive).isEmpty();
     }
 
     private static void spawnOne(ServerLevel level, ArenaData data) {
         BlockPos center = data.center();
         double angle = level.random.nextDouble() * Math.PI * 2.0D;
-        double radius = data.radius - 3;
+        double radius = Math.max(0, data.radius - EHConfig.arenaRingInset());
         EvolvingZombie zombie = EvolvingHorde.EVOLVING_ZOMBIE.get().create(level);
         if (zombie == null) {
             return;
         }
         zombie.moveTo(center.getX() + Math.cos(angle) * radius,
-                center.getY() + 1,
+                center.getY() + EHConfig.arenaSpawnYOffset(),
                 center.getZ() + Math.sin(angle) * radius,
                 level.random.nextFloat() * 360.0F, 0.0F);
         zombie.assignGenome(GenePoolData.get(level).nextGenome());
@@ -133,9 +130,10 @@ public final class ArenaManager {
     }
 
     private static void awardClear(ServerLevel level, ArenaData data) {
-        int bonus = 10 + Math.max(1, data.wave) * 5;
+        int bonus = EHConfig.arenaClearBonusBase() + Math.max(1, data.wave) * EHConfig.arenaClearBonusPerWave();
         for (ServerPlayer player : level.players()) {
-            if (!ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(), data.radius + 2)) {
+            if (!ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(),
+                    data.radius + EHConfig.arenaBuyMargin())) {
                 continue;
             }
             data.recordWave(player, data.wave);
@@ -151,7 +149,8 @@ public final class ArenaManager {
         if (!data.built || !data.active) {
             return;
         }
-        if (!ArenaBuilder.inside(data.center(), zombie.getX(), zombie.getY(), zombie.getZ(), data.radius + 4)) {
+        if (!ArenaBuilder.inside(data.center(), zombie.getX(), zombie.getY(), zombie.getZ(),
+                data.radius + EHConfig.arenaKillMargin())) {
             return;
         }
         data.addKill(player);
@@ -176,7 +175,8 @@ public final class ArenaManager {
         }
         ServerLevel level = player.serverLevel();
         ArenaData data = ArenaData.get(level);
-        if (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(), data.radius + 2)) {
+        if (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(),
+                data.radius + EHConfig.arenaBuyMargin())) {
             player.displayClientMessage(Component.literal("请站到决斗场里再用商店"), true);
             return;
         }
