@@ -62,8 +62,7 @@ public final class EHConfig {
     public static final ForgeConfigSpec.IntValue ARENA_BIG_THRESHOLD;
     public static final ForgeConfigSpec.IntValue ARENA_WALL_HEIGHT_BIG;
     public static final ForgeConfigSpec.IntValue ARENA_WALL_HEIGHT_SMALL;
-    public static final ForgeConfigSpec.IntValue ARENA_PODIUM_HALF_BIG;
-    public static final ForgeConfigSpec.IntValue ARENA_PODIUM_HALF_SMALL;
+    public static final ForgeConfigSpec.IntValue ARENA_PODIUM_SIZE;
     public static final ForgeConfigSpec.IntValue ARENA_LAMP_STEP_BIG;
     public static final ForgeConfigSpec.IntValue ARENA_LAMP_STEP_SMALL;
 
@@ -140,8 +139,8 @@ public final class EHConfig {
         ARENA_BIG_THRESHOLD = b.comment("半径达到多少用大场造型").defineInRange("bigRadiusThreshold", 22, 8, 48);
         ARENA_WALL_HEIGHT_BIG = b.comment("大场墙高").defineInRange("wallHeightBig", 6, 2, 16);
         ARENA_WALL_HEIGHT_SMALL = b.comment("小场墙高").defineInRange("wallHeightSmall", 5, 2, 16);
-        ARENA_PODIUM_HALF_BIG = b.comment("大场中央高台半宽（5×5 填 2）").defineInRange("podiumHalfBig", 2, 0, 8);
-        ARENA_PODIUM_HALF_SMALL = b.comment("小场中央高台半宽（3×3 填 1）").defineInRange("podiumHalfSmall", 1, 0, 8);
+        ARENA_PODIUM_SIZE = b.comment("中央高台的边长（格）：20 就是 20×20，超出场地会自动收缩到场内")
+                .defineInRange("podiumSize", 20, 1, 40);
         ARENA_LAMP_STEP_BIG = b.comment("大场墙顶海晶灯的间隔格数").defineInRange("lampStepBig", 5, 1, 30);
         ARENA_LAMP_STEP_SMALL = b.comment("小场墙顶海晶灯的间隔格数").defineInRange("lampStepSmall", 7, 1, 30);
         b.pop();
@@ -169,6 +168,10 @@ public final class EHConfig {
             return fallback;
         }
     }
+
+    // ------------------------------------------------------------------
+    // 安全访问器：配置可能还没加载（例如客户端预览生成蛋）
+    // ------------------------------------------------------------------
 
     public static boolean replaceVanilla() {
         return safe(() -> REPLACE_VANILLA.get(), false);
@@ -217,6 +220,8 @@ public final class EHConfig {
     public static double hudRange() {
         return safe(() -> HUD_RANGE.get(), 24.0D);
     }
+
+    // ---------------- 决斗场 ----------------
 
     public static int arenaRadius() {
         return safe(() -> ARENA_RADIUS.get(), 30);
@@ -298,12 +303,8 @@ public final class EHConfig {
         return safe(() -> ARENA_WALL_HEIGHT_SMALL.get(), 5);
     }
 
-    public static int arenaPodiumHalfBig() {
-        return safe(() -> ARENA_PODIUM_HALF_BIG.get(), 2);
-    }
-
-    public static int arenaPodiumHalfSmall() {
-        return safe(() -> ARENA_PODIUM_HALF_SMALL.get(), 1);
+    public static int arenaPodiumSize() {
+        return safe(() -> ARENA_PODIUM_SIZE.get(), 20);
     }
 
     public static int arenaLampStepBig() {
@@ -313,6 +314,11 @@ public final class EHConfig {
     public static int arenaLampStepSmall() {
         return safe(() -> ARENA_LAMP_STEP_SMALL.get(), 7);
     }
+
+    // ------------------------------------------------------------------
+    // 商店价格：目录里写的是基准价，实际 = 基准 × priceScale，
+    // 再被 priceOverrides 里同编号的覆盖价顶掉。
+    // ------------------------------------------------------------------
 
     public static int shopPrice(int index, int basePrice) {
         Integer override = overrides().get(Integer.toString(index));

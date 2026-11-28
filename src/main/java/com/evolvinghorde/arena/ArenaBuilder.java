@@ -9,9 +9,12 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * 用代码把决斗场盖出来，而不是打包一个 .nbt structure。
  *
- * 好处是：不依赖结构方块、不挑地形（直接削平）、可以随时按参数改尺寸。
- * 所有尺寸都来自配置（{@code arena.geometry} 分组）：半径、墙高、高台半宽、
- * 灯间隔、门洞宽度、大场分界线均可改，改完重新 {@code arena build} 一次生效。
+ * 好处是：不依赖结构方块、不挑地形（直接削平）、可以随时按参数改尺寸，
+ * 玩家在自己存档里 /evolvinghorde arena build 就能原地起一座。
+ *
+ * 这里所有尺寸都来自配置（{@code arena} 组），代码里不留常数：
+ * 半径、墙高、高台边长、灯间隔、门洞宽度、大场分界线都能改，
+ * 改完重新 {@code arena build} 一次即可生效。
  */
 public final class ArenaBuilder {
 
@@ -33,7 +36,10 @@ public final class ArenaBuilder {
         int r = Math.max(2, radius);
         boolean large = r >= EHConfig.arenaBigThreshold();
         int wallHeight = large ? EHConfig.arenaWallHeightBig() : EHConfig.arenaWallHeightSmall();
-        int podiumHalf = large ? EHConfig.arenaPodiumHalfBig() : EHConfig.arenaPodiumHalfSmall();
+        // 高台按"边长"画：默认 20 就是 20×20；场地太小时自动缩到墙内侧，别把台子戳进墙里
+        int podiumSize = Math.max(1, Math.min(EHConfig.arenaPodiumSize(), 2 * r - 3));
+        int podiumFrom = -(podiumSize / 2);
+        int podiumTo = podiumFrom + podiumSize - 1;
         int lampStep = Math.max(1, large ? EHConfig.arenaLampStepBig() : EHConfig.arenaLampStepSmall());
         int gateHalf = EHConfig.arenaGateHalfWidth();
 
@@ -44,8 +50,10 @@ public final class ArenaBuilder {
                     continue;
                 }
                 BlockPos base = center.offset(dx, 0, dz);
+                // 地板两层 + 外圈一圈石砖收边
                 level.setBlock(base.below(), d2 > (r - 1) * (r - 1) ? ring : floor, 3);
                 level.setBlock(base, d2 > (r - 2) * (r - 2) ? ring : floor, 3);
+                // 清空场内上方空间（别让树、山坡伸进场地）
                 if (d2 <= (r - 1) * (r - 1)) {
                     for (int dy = 1; dy <= wallHeight + 4; dy++) {
                         level.setBlock(base.above(dy), Blocks.AIR.defaultBlockState(), 3);
@@ -54,6 +62,7 @@ public final class ArenaBuilder {
             }
         }
 
+        // 墙：只在环上，四向按 gateHalf 留门洞
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
                 int d2 = dx * dx + dz * dz;
@@ -74,8 +83,9 @@ public final class ArenaBuilder {
             }
         }
 
-        for (int dx = -podiumHalf; dx <= podiumHalf; dx++) {
-            for (int dz = -podiumHalf; dz <= podiumHalf; dz++) {
+        // 中央高台：精确 podiumSize × podiumSize（偶数边长向下取半，整体略偏中心西/北一格）
+        for (int dx = podiumFrom; dx <= podiumTo; dx++) {
+            for (int dz = podiumFrom; dz <= podiumTo; dz++) {
                 level.setBlock(center.offset(dx, 1, dz), podium, 3);
             }
         }
