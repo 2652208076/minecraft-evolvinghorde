@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,33 +36,45 @@ jobs:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g'
         run: gradle build --no-daemon --console=plain
 
-      # 版本号只从 gradle.properties 读，整合包信息只从 pack/modrinth.index.json 读，不在 workflow 里写死
+      # 版本号只从 gradle.properties 读；整合包版本从 pack/modrinth.index.json 读。
+      # 注意：shell 变量与附件名一律用 ASCII（中文包名只放在 json 的 name 里，客户端会显示“决斗场”）。
       - name: Read version, package sources and modpack
         run: |
           set -e
           VER=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           echo "VER=$VER" >> "$GITHUB_ENV"
-          PACK_VER=$(python3 -c "import json;print(json.load(open('pack/modrinth.index.json'))['versionId'])")
-          PACK_NAME=$(python3 -c "import json;print(json.load(open('pack/modrinth.index.json'))['name'])")
+
+          PACK_VER=$(python3 -c 'import json;print(json.load(open("pack/modrinth.index.json"))["versionId"])')
           echo "PACK_VER=$PACK_VER" >> "$GITHUB_ENV"
-          echo "PACK_NAME=$PACK_NAME" >> "$GITHUB_ENV"
+          PACK_FILE="duel-arena-$PACK_VER.mrpack"
+          echo "PACK_FILE=$PACK_FILE" >> "$GITHUB_ENV"
 
           git archive --format=zip --prefix=EvolvingHorde-$VER/ -o EvolvingHorde-$VER-source.zip HEAD
 
-          # 整合包现场打包：Modrinth 格式，jar 放 overrides/mods/，客户端装包就是装 mod
+          # 整合包现场打包：jar 放 overrides/mods/，客户端装包就是装 mod（无外链下载）
           rm -rf pack_build
           mkdir -p pack_build/overrides/mods
           cp "build/libs/evolvinghorde-$VER.jar" pack_build/overrides/mods/
           cp pack/modrinth.index.json pack_build/
-          ( cd pack_build && zip -qr "../$PACK_NAME-$PACK_VER.mrpack" modrinth.index.json overrides )
+          ( cd pack_build && zip -qr "../$PACK_FILE" modrinth.index.json overrides )
 
-          ls -l build/libs/ $PACK_NAME-$PACK_VER.mrpack EvolvingHorde-$VER-source.zip
+          ls -l build/libs/ "$PACK_FILE" EvolvingHorde-$VER-source.zip
 
       # 发版说明只维护一份：versions/README.md 直接当 Release 正文
       - name: Collect release notes
         run: cp versions/README.md notes.md
 
-      # 重复发同一版本时，把 tag 跟着动到本次提交，避免"Release 内容新、tag 指向旧提交"
+      # 清掉历史遗留的坏名字资产（曾经因中文变量被吐成空串而产生 "-1.0.0.mrpack"）
+      - name: Remove stale assets
+        run: |
+          for bad in "-$PACK_VER.mrpack"; do
+            if gh release view "v$VER" --json assets -q '.assets[].name' 2>/dev/null | grep -qx -- "$bad"; then
+              gh release delete-asset "v$VER" "$bad" --yes || true
+              echo "deleted $bad"
+            fi
+          done
+
+      # 重复发同一版本时，把 tag 跟着动到本次提交，避免“Release 内容新、tag 指向旧提交”
       - name: Move tag to this commit
         run: |
           git tag -f "v$VER"
@@ -77,4 +91,4 @@ jobs:
           files: |
             build/libs/evolvinghorde-${{ env.VER }}.jar
             EvolvingHorde-${{ env.VER }}-source.zip
-            ${{ env.PACK_NAME }}-${{ env.PACK_VER }}.mrpack
+            ${{ env.PACK_FILE }}

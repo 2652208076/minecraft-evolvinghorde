@@ -4,7 +4,14 @@
   "versionId": "1.0.0",
   "name": "决斗场",
   "summary": "进化尸群 · 决斗场整合包：一座自动刷波的圆形竞技场，杀僵尸掉金币，按 K 买装备。",
-  "files": [],
+  "files": [
+    {
+      "path": "mods/evolvinghorde-0.4.0.jar",
+      "hashes": {},
+      "env": { "client": "required", "server": "required" },
+      "downloads": []
+    }
+  ],
   "dependencies": {
     "minecraft": "1.20.1",
     "forge": "47.3.0"

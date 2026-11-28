@@ -18,7 +18,7 @@
 
 - `evolvinghorde-0.4.0.jar` —— 丢进 `mods/` 即用
 - `EvolvingHorde-0.4.0-source.zip` —— 对应的完整源码
-- `决斗场-1.0.0.mrpack` —— 整合包（Modrinth 格式，MC 1.20.1 + Forge 47.3.0，jar 走 overrides，不依赖任何外部下载源）
+- `duel-arena-1.0.0.mrpack` —— 整合包（Modrinth 格式，MC 1.20.1 + Forge 47.3.0，jar 走 overrides，不依赖任何外部下载源）。用 Modrinth App / Prism 导入即可，包名在客户端里显示为「决斗场」。（文件名用 ASCII 是为了避开 CI 里中文变量的编码坑，不影响游玩。）
 
 **已验证**：`gradle build` 通过；专用服务器自检（`-Deh.selftest=arena`）→ 场地在出生点 -32,64,-32 建成、第 1 波刷出 4 只并持续存活、计分板 objective 创建、全程零 Exception（自检钩子跑完已从代码中移除）。
 **未覆盖**：商店 GUI、钱包 HUD、飘字动画的实际观感；击杀→金币→返回包这条链路需要真玩家，无客户端环境没跑过。`DOOR` / `BREAK` 的执行分支需要“连续卡住 20 tick + 有玩家当目标”，同样未运行时触发。
