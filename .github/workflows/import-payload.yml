@@ -1,0 +1,36 @@
+name: Import source payload
+
+on:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  import:
+    if: contains(github.event.head_commit.message, '[payload-ready]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Assemble payload and commit
+        run: |
+          set -e
+          cat .import/part_* > payload.b64
+          base64 -d payload.b64 > payload.zip
+          unzip -o payload.zip -d .
+          rm -rf .import payload.b64 payload.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "0.6.3: 玩法打磨与整合包 1.5.0 [release]"
+          git push origin HEAD:main
+
+      - name: Dispatch release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release.yml --ref main
