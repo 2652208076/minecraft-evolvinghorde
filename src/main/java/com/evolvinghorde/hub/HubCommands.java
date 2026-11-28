@@ -1,0 +1,142 @@
+package com.evolvinghorde.hub;
+
+import com.evolvinghorde.EHConfig;
+import com.evolvinghorde.EvolvingHorde;
+import com.evolvinghorde.arena.ArenaData;
+import com.evolvinghorde.perk.Perks;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * 村落命令：/ehhub build | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
+ *
+ * 单独一个根命令名，不去挤 /evolvinghorde：老命令的行为一点没动，
+ * 装了这个模组但不开村落的人不会看到新东西。
+ */
+@Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class HubCommands {
+
+    private HubCommands() {
+    }
+
+    @SubscribeEvent
+    public static void onRegister(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        d.register(Commands.literal("ehhub")
+                .then(Commands.literal("build")
+                        .requires(src -> src.hasPermission(2))
+                        .executes(ctx -> build(ctx.getSource())))
+                .then(Commands.literal("hall")
+                        .requires(src -> src.hasPermission(2))
+                        .then(Commands.argument("tier", IntegerArgumentType.integer(1, 5))
+                                .executes(ctx -> hall(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "tier")))))
+                .then(Commands.literal("buy")
+                        .then(Commands.argument("attr", StringArgumentType.word())
+                                .executes(ctx -> buy(ctx.getSource(), StringArgumentType.getString(ctx, "attr")))))
+                .then(Commands.literal("skill")
+                        .then(Commands.argument("skill", StringArgumentType.word())
+                                .executes(ctx -> skill(ctx.getSource(), StringArgumentType.getString(ctx, "skill")))))
+                .then(Commands.literal("equip")
+                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 4))
+                                .then(Commands.argument("skill", StringArgumentType.word())
+                                        .executes(ctx -> equip(ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "slot"),
+                                                StringArgumentType.getString(ctx, "skill"))))))
+                .then(Commands.literal("info")
+                        .executes(ctx -> info(ctx.getSource()))));
+    }
+
+    private static int build(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        BlockPos origin = EHConfig.hubOrigin();
+        HubData hub = HubData.get(level);
+        HubBuilder.patchGround(level, origin, 72, 72);
+        HubBuilder.build(level, origin);
+        hub.markBuilt(origin);
+        level.setDefaultSpawnPos(origin.offset(0, 1, -44), 0.0F);
+        source.sendSuccess(() -> Component.literal("村落已铺好：原点 " + origin.toShortString()
+                + "，出生点移到村门内侧"), true);
+        return 1;
+    }
+
+    private static int hall(CommandSourceStack source, int tier) {
+        ServerLevel level = source.getLevel();
+        HubData hub = HubData.get(level);
+        if (!hub.built) {
+            source.sendFailure(Component.literal("先 /ehhub build 把村子建出来"));
+            return 0;
+        }
+        HubManager.setHallTier(level, hub, tier);
+        source.sendSuccess(() -> Component.literal("刷怪大厅档位 = " + tier + "，僵尸代际 "
+                + hub.hallGeneration() + "，厅内已按新档重刷"), true);
+        return 1;
+    }
+
+    private static int buy(CommandSourceStack source, String attr) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("只有玩家能买成长"));
+            return 0;
+        }
+        return Perks.buy(player, attr.toLowerCase()) ? 1 : 0;
+    }
+
+    private static int skill(CommandSourceStack source, String skill) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("只有玩家能学技能"));
+            return 0;
+        }
+        return Perks.unlockSkill(player, skill.toLowerCase()) ? 1 : 0;
+    }
+
+    private static int equip(CommandSourceStack source, int slot, String skill) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("只有玩家能装配技能"));
+            return 0;
+        }
+        return Perks.equip(player, slot, skill.toLowerCase()) ? 1 : 0;
+    }
+
+    private static int info(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        ServerLevel level = source.getLevel();
+        HubData hub = HubData.get(level);
+        StringBuilder sb = new StringBuilder();
+        sb.append("村落：").append(hub.built ? "已建" : "未建").append("，原点 ")
+                .append(hub.built ? hub.origin().toShortString() : "—").append("\n");
+        sb.append("刷怪大厅档位 ").append(hub.tier()).append("，代际 ").append(hub.hallGeneration()).append("\n");
+        if (player != null) {
+            ArenaData arena = ArenaData.get(level);
+            sb.append("金币 ").append(arena.coins(player)).append("，决斗等级 ").append(HubManager.duelLevel(player)).append("\n");
+            for (String attr : Perks.ATTRS) {
+                sb.append(Perks.name(attr)).append(" ").append(Perks.level(player, attr))
+                        .append("/").append(Perks.maxLevel(attr)).append("  ");
+            }
+            sb.append("\n已学技能：");
+            for (String skill : Perks.SKILLS) {
+                if (Perks.unlocked(player, skill)) {
+                    sb.append(skill).append(" ");
+                }
+            }
+            sb.append("｜装配：");
+            for (int i = 1; i <= EHConfig.perkSlots(); i++) {
+                String s = Perks.equipped(player, i);
+                sb.append(i).append("=").append(s.isEmpty() ? "空" : s).append(" ");
+            }
+        }
+        source.sendSuccess(() -> Component.literal(sb.toString()), false);
+        return 1;
+    }
+}
