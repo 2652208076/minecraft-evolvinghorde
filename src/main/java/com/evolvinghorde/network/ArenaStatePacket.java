@@ -10,7 +10,7 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** S2C：钱包 / 波次 / 战绩 + 场地坐标与半径（客户端据此判断能不能开商店）。 */
+/** S2C：钱包 / 波次 / 战绩 + 场地坐标（客户端据此判断能不能开商店）。 */
 public final class ArenaStatePacket {
 
     public int coins;

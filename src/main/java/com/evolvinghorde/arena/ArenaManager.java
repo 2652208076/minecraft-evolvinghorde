@@ -169,8 +169,7 @@ public final class ArenaManager {
             return;
         }
         data.addKill(player);
-        credit(player, EHConfig.arenaCoinsPerKill() + Math.max(1, data.wave), false);
-    }
+        credit(player, EHConfig.arenaCoinsPerKill() + Math.max(1, data.wave), false);    }
 
     public static void credit(ServerPlayer player, int amount, boolean bonus) {
         ServerLevel level = player.serverLevel();
@@ -193,6 +192,10 @@ public final class ArenaManager {
         if (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(),
                 data.radius + EHConfig.arenaBuyMargin())) {
             player.displayClientMessage(Component.literal("请站到决斗场里再用商店"), true);
+            return;
+        }
+        if (!offer.canBuy().test(player)) {
+            player.displayClientMessage(Component.literal(offer.name() + "：这份已经领过了"), true);
             return;
         }
         if (!data.spend(player, offer.price())) {

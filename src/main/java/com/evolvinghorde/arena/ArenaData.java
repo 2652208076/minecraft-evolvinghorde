@@ -30,7 +30,9 @@ public final class ArenaData extends SavedData {
     public boolean built;
     public boolean active;
     public int wave;
+    /** 下一波倒计时（tick），0 表示本波还在打 */
     public int gapTicks;
+    /** 本波还没刷出来的数量 */
     public int pending;
 
     private final Map<UUID, Integer> coins = new HashMap<>();
@@ -87,6 +89,8 @@ public final class ArenaData extends SavedData {
         }
     }
 
+    // ------------------------------------------------------------------
+
     @Override
     public CompoundTag save(CompoundTag tag) {
         tag.putInt("cx", this.cx);
@@ -109,7 +113,7 @@ public final class ArenaData extends SavedData {
         data.cx = tag.getInt("cx");
         data.cy = tag.getInt("cy");
         data.cz = tag.getInt("cz");
-        // 老存档（半径 15 时代）没有这个键，按 legacyRadius 恢复
+        // 老存档（半径 15 时代）没有这个键，按 legacyRadius 恢复，别把已建好的场子判成 30
         data.radius = tag.contains("radius") ? tag.getInt("radius") : EHConfig.arenaLegacyRadius();
         data.built = tag.getBoolean("built");
         data.active = tag.getBoolean("active");

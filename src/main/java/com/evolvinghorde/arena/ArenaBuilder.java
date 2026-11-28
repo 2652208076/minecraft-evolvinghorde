@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * 玩家在自己存档里 /evolvinghorde arena build 就能原地起一座。
  *
  * 这里所有尺寸都来自配置（{@code arena} 组），代码里不留常数：
- * 半径、墙高、高台边长、灯间隔、门洞宽度、大场分界线都能改，
+ * 半径、墙高、高台半宽、灯间隔、门洞宽度、大场分界线都能改，
  * 改完重新 {@code arena build} 一次即可生效。
  */
 public final class ArenaBuilder {

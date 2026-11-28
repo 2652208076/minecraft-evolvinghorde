@@ -12,7 +12,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** 客户端 tick：按键切换 HUD、开商店、放技能 + 周期性发查询包。 */
+/** 客户端 tick：按键切换 HUD + 周期性发查询包。 */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, value = Dist.CLIENT)
 public final class HordeClientEvents {
 

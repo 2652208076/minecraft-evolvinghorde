@@ -115,9 +115,8 @@ public final class Perks {
             player.displayClientMessage(Component.literal("金币不够：需要 " + cost + "，现有 " + data.coins(player)), true);
             return false;
         }
-        CompoundTag tag = tag(player);
-        tag.putInt("lv_" + attr, lv + 1);
-        player.getPersistentData().put(ROOT, tag);
+        tag(player).putInt("lv_" + attr, lv + 1);
+        player.getPersistentData().put(ROOT, tag(player));
         apply(player);
         player.displayClientMessage(Component.literal("升级 " + name(attr) + " 到 " + (lv + 1) + " 级（-" + cost + " 金币）"), true);
         return true;
@@ -211,9 +210,8 @@ public final class Perks {
             player.displayClientMessage(Component.literal("金币不够：需要 " + cost + "，现有 " + data.coins(player)), true);
             return false;
         }
-        CompoundTag tag = tag(player);
-        tag.putBoolean("sk_" + skill, true);
-        player.getPersistentData().put(ROOT, tag);
+        tag(player).putBoolean("sk_" + skill, true);
+        player.getPersistentData().put(ROOT, tag(player));
         player.displayClientMessage(Component.literal("解锁技能 " + skill + "（-" + cost + " 金币）"), true);
         return true;
     }
@@ -222,9 +220,8 @@ public final class Perks {
         if (slot < 1 || slot > EHConfig.perkSlots() || !isSkill(skill) || !unlocked(player, skill)) {
             return false;
         }
-        CompoundTag tag = tag(player);
-        tag.putString("slot" + slot, skill);
-        player.getPersistentData().put(ROOT, tag);
+        tag(player).putString("slot" + slot, skill);
+        player.getPersistentData().put(ROOT, tag(player));
         player.displayClientMessage(Component.literal("技能槽 " + slot + " = " + skill), true);
         return true;
     }
@@ -275,15 +272,14 @@ public final class Perks {
                 return true;
             }
             case GUARD -> {
-                CompoundTag tag = tag(player);
-                tag.putLong("guardUntil", player.level().getGameTime() + 60);
-                player.getPersistentData().put(ROOT, tag);
+                tag(player).putLong("guardUntil", player.level().getGameTime() + 60);
+                player.getPersistentData().put(ROOT, tag(player));
                 player.displayClientMessage(Component.literal("格挡就绪（3 秒）"), true);
                 return true;
             }
             case HEAL -> {
                 if (player.getHealth() >= player.getMaxHealth()) {
-                    player.displayClientMessage(Component.literal("血量已满，治疗没浪费但也没用"), true);
+                    player.displayClientMessage(Component.literal("血量已满，治疗没有浪费但也没用"), true);
                 }
                 player.heal(6.0F);
                 return true;

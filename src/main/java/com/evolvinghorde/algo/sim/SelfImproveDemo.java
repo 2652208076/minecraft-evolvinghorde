@@ -18,6 +18,8 @@ public final class SelfImproveDemo {
 
     private static final int LIVES = 60;
     private static final int BLOCK = 10;
+    /** 能力按这个代数判定，单独压住能力变量，只让"学不学"变化。 */
+    private static final int CAP_GEN = 40;
 
     private static final Simulator.Profile[] MIX = {
             Simulator.Profile.TANK, Simulator.Profile.KITER, Simulator.Profile.ARCHER
@@ -53,11 +55,11 @@ public final class SelfImproveDemo {
             boolean day = (life % 2 == 1);
             Simulator.Profile profile = MIX[life % MIX.length];
 
-            Simulator.Result a = sim.run(frozen, profile, rngA, day);
+            Simulator.Result a = sim.run(frozen, profile, rngA, day, CAP_GEN);
             frozenWins[life] = a.zombieWon ? 1 : 0;
             frozenFit[life] = a.fitness;
 
-            Simulator.Result b = sim.run(learning, profile, rngB, day);
+            Simulator.Result b = sim.run(learning, profile, rngB, day, CAP_GEN);
             learnWins[life] = b.zombieWon ? 1 : 0;
             learnFit[life] = b.fitness;
         }

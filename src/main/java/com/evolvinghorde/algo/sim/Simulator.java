@@ -1,6 +1,7 @@
 package com.evolvinghorde.algo.sim;
 
 import com.evolvinghorde.algo.Action;
+import com.evolvinghorde.algo.Capability;
 import com.evolvinghorde.algo.Genome;
 import com.evolvinghorde.algo.Rng;
 import com.evolvinghorde.algo.Trait;
@@ -30,6 +31,15 @@ public final class Simulator {
     private static final double ARROW_DAMAGE = 4.0;
     private static final double ARROW_INTERVAL = 1.7;
 
+    // 装备档位（0~4）带来的额外伤害/护甲：装备是可遗传能力，也参与适应度竞争
+    private static final double[] GEAR_DAMAGE = {0.0, 0.0, 1.0, 2.0, 4.0};
+    private static final double[] GEAR_ARMOR = {0.0, 2.0, 5.0, 7.0, 8.0};
+
+    // 沿途障碍：0 = 墙（挖开），1 = 梯墙（爬上去），2 = 门（推开）
+    private static final int OB_BREAK = 0;
+    private static final int OB_CLIMB = 1;
+    private static final int OB_DOOR = 2;
+
     public enum Profile {
         TANK,    // 站桩对砍
         KITER,   // 边打边退
@@ -46,7 +56,7 @@ public final class Simulator {
         public int decisions;
     }
 
-    public Result run(Genome genome, Profile profile, Rng rng, boolean daytime) {
+    public Result run(Genome genome, Profile profile, Rng rng, boolean daytime, int generation) {
         ZombieMind mind = new ZombieMind(genome);
 
         double maxHp = genome.traitValue(Trait.MAX_HEALTH);
@@ -54,6 +64,15 @@ public final class Simulator {
         double damage = genome.traitValue(Trait.ATTACK_DAMAGE);
         double speed = genome.traitValue(Trait.MOVE_SPEED) * 0.45;
         double armor = genome.traitValue(Trait.ARMOR);
+
+        // 能力：表达与否 = 基因 × 代数斜坡，和游戏内完全同一套判定
+        boolean canBreak = genome.expresses(Capability.BREAK, generation);
+        boolean canClimb = genome.expresses(Capability.CLIMB, generation);
+        boolean canDoor = genome.expresses(Capability.DOOR, generation);
+        boolean sunproof = genome.expresses(Capability.SUNPROOF, generation);
+        int gearTier = genome.gearTier(generation);
+        damage += GEAR_DAMAGE[gearTier];
+        armor += GEAR_ARMOR[gearTier];
         double follow = genome.traitValue(Trait.FOLLOW_RANGE);
         double regen = genome.traitValue(Trait.REGENERATION);
         double aggression = genome.traitValue(Trait.AGGRESSION);
@@ -62,6 +81,13 @@ public final class Simulator {
         double shadeTimer = 0.0;
         boolean inShade = false;
         boolean burning = false;
+
+        // 三道障碍挡在必经之路上：能力决定"过不过得去"，过不去就只能绕路换时间
+        int[] obstacleKind = {OB_BREAK, OB_CLIMB, OB_DOOR};
+        double[] obstacleAt = {9.0, 7.0, 5.0};
+        boolean[] obstacleCleared = new boolean[3];
+        boolean[] obstacleDetoured = new boolean[3];
+        int[] obstacleTicks = new int[3];
 
         double playerHp = PLAYER_MAX_HP;
         double playerCooldown = 0.0;
@@ -158,8 +184,30 @@ public final class Simulator {
             }
             dist = Math.max(0.9, dist);
 
+            // ---------------- 障碍：挖掘 / 攀爬 / 开门，过不去就绕路 ----------------
+            for (int i = 0; i < obstacleKind.length; i++) {
+                if (obstacleCleared[i] || dist > obstacleAt[i]) {
+                    continue;
+                }
+                int kind = obstacleKind[i];
+                boolean capable = (kind == OB_BREAK) ? canBreak : (kind == OB_CLIMB ? canClimb : canDoor);
+                int needed = (kind == OB_BREAK) ? 24 : (kind == OB_CLIMB ? 8 : 14);
+                obstacleTicks[i]++;
+                if (capable) {
+                    if (obstacleTicks[i] >= needed) {
+                        obstacleCleared[i] = true;
+                    } else {
+                        dist = Math.max(dist, obstacleAt[i]);   // 正在挖/爬/推门，卡在障碍前
+                    }
+                } else {
+                    obstacleCleared[i] = true;
+                    obstacleDetoured[i] = true;
+                    dist += 2.5;                                // 绕路
+                }
+            }
+
             // ---------------- 僵尸的持续伤害（日照） ----------------
-            burning = daytime && !inShade;
+            burning = daytime && !inShade && !sunproof;
             double dealtThisTick = 0.0;
             double takenThisTick = 0.0;
             if (burning) {

@@ -12,7 +12,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * 客户端注册：实体渲染器、HUD overlay、HUD / 商店 / 技能按键。
+ * 客户端注册：实体渲染器、HUD overlay、HUD 开关按键。
  * 纹理直接复用原版僵尸，避免额外资源包体积。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)

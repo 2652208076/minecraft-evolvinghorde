@@ -62,6 +62,9 @@ public final class SimMain {
                 early.gen, early.best, late.gen, late.best));
         System.out.println(String.format("均适应度 %.2f -> %.2f ；池内平均 HP %.1f / DMG %.1f / SPD %.3f / ARM %.1f / AGR %.2f",
                 early.mean, late.mean, late.hp, late.dmg, late.spd, late.arm, late.agr));
+        System.out.println(String.format("能力分布（第 %d 代）：攀爬 %.0f%%  开门 %.0f%%  挖掘 %.0f%%  日行 %.0f%%  装备 %.0f%%",
+                late.gen, late.capClimb * 100, late.capDoor * 100, late.capBreak * 100,
+                late.capSun * 100, late.capGear * 100));
 
         GenePool.Entry best = runner.pool().best();
         if (best != null) {
@@ -72,10 +75,12 @@ public final class SimMain {
             }
             System.out.println(String.format("   %-22s %7.3f   %-22s %7.3f",
                     "learningRate", best.genome.learningRate(), "temperature", best.genome.temperature()));
+            System.out.println("   能力：" + best.genome.capabilitySummary());
             // 消融实验用池内 25% 分位的个体：最优个体已经封顶，看不出学习增量
-            java.util.List<GenePool.Entry> sorted = new java.util.ArrayList<>(runner.pool().entries());
-            sorted.sort(GenePool.byFitnessDesc());
-            GenePool.Entry probe = sorted.get(Math.min(sorted.size() - 1, sorted.size() / 4));
+            java.util.List<com.evolvinghorde.algo.GenePool.Entry> sorted =
+                    new java.util.ArrayList<>(runner.pool().entries());
+            sorted.sort(com.evolvinghorde.algo.GenePool.byFitnessDesc());
+            com.evolvinghorde.algo.GenePool.Entry probe = sorted.get(Math.min(sorted.size() - 1, sorted.size() / 4));
             System.out.println(String.format("%n(消融探针：第 %d 代个体，适应度 %.2f)", probe.bornGeneration, probe.fitness));
             SelfImproveDemo.report(probe.genome, seed);
         }

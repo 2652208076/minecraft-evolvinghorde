@@ -85,6 +85,10 @@ public final class HordeInfoPacket {
         }
     }
 
+    // ------------------------------------------------------------------
+    // 组装
+    // ------------------------------------------------------------------
+
     public static HordeInfoPacket describe(EvolvingZombie zombie, GenePoolData data) {
         HordeInfoPacket p = overview(data);
         Genome genome = zombie.genome();
@@ -149,6 +153,10 @@ public final class HordeInfoPacket {
         return p;
     }
 
+    // ------------------------------------------------------------------
+    // 编解码
+    // ------------------------------------------------------------------
+
     public void encode(FriendlyByteBuf buf) {
         buf.writeVarInt(this.entityId + 1);
         buf.writeVarInt(this.generation);
@@ -185,7 +193,11 @@ public final class HordeInfoPacket {
         ctx.setPacketHandled(true);
     }
 
-    /** 是否兼现了某个能力 */
+    // ------------------------------------------------------------------
+    // 小工具
+    // ------------------------------------------------------------------
+
+    /** 是否兑现了某个能力 */
     public boolean unlocked(Capability capability) {
         return (this.capMask & (1 << capability.ordinal())) != 0;
     }

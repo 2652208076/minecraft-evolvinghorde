@@ -1,5 +1,6 @@
 package com.evolvinghorde.algo.sim;
 
+import com.evolvinghorde.algo.Capability;
 import com.evolvinghorde.algo.EvolutionConfig;
 import com.evolvinghorde.algo.GenePool;
 import com.evolvinghorde.algo.Genome;
@@ -13,7 +14,7 @@ import java.util.function.Consumer;
 /**
  * 世代驱动器。每一代：
  * <pre>
- *   births 个新生个体 -> 各打 3 场（站桩 / 拉扯 / 弓箭）
+ *   births 个新生个体 -> 各打 2 场（站桩夜战 / 拉扯白天）
  *  -> 适应度取均值 -> offer 进基因池 -> 池内选择/交叉/变异 -> 下一代
  * </pre>
  */
@@ -32,6 +33,11 @@ public final class EvolutionRunner {
         public double agr;
         public double killRate;
         public double avgLife;
+        public double capClimb;
+        public double capDoor;
+        public double capBreak;
+        public double capSun;
+        public double capGear;
     }
 
     /** 每个个体评估的场次数。3 场把适应度噪声压到可接受水平，同时成本还可控。 */
@@ -51,6 +57,8 @@ public final class EvolutionRunner {
     private final Simulator sim = new Simulator();
     private GenePool pool;
     private final List<Genome> controlPool = new ArrayList<>();
+    private double controlBest = Double.NEGATIVE_INFINITY;
+    private double controlBestTraitSum;
 
     public EvolutionRunner(EvolutionConfig cfg, int births, long seed, boolean control) {
         this.cfg = cfg;
@@ -72,6 +80,7 @@ public final class EvolutionRunner {
             int episodes = 0;
             int episodeKills = 0;
             double episodeTicks = 0.0;
+            List<Double> fitnesses = new ArrayList<>();
 
             for (int b = 0; b < births; b++) {
                 Genome child = nextChild();
@@ -81,7 +90,7 @@ public final class EvolutionRunner {
                 for (int e = 0; e < EPISODES; e++) {
                     Simulator.Profile profile = MIX[e % MIX.length];
                     boolean daytime = (e != 0);
-                    Simulator.Result r = sim.run(child.copy(), profile, rng, daytime);
+                    Simulator.Result r = sim.run(child.copy(), profile, rng, daytime, gen);
                     fit += r.fitness;
                     kills += r.kills;
                     ticks += r.ticks;
@@ -93,6 +102,7 @@ public final class EvolutionRunner {
                 Genome born = child;
                 born.setGeneration(gen);
                 pool.offer(born, fit, kills, ticks);
+                fitnesses.add(fit);
             }
 
             GenStats s = snapshot(gen);
@@ -167,6 +177,36 @@ public final class EvolutionRunner {
         s.spd = spd;
         s.arm = arm;
         s.agr = agr;
+
+        if (n > 0) {
+            int climb = 0;
+            int door = 0;
+            int brk = 0;
+            int sun = 0;
+            int gear = 0;
+            for (GenePool.Entry e : pool.entries()) {
+                if (e.genome.expresses(Capability.CLIMB, gen)) {
+                    climb++;
+                }
+                if (e.genome.expresses(Capability.DOOR, gen)) {
+                    door++;
+                }
+                if (e.genome.expresses(Capability.BREAK, gen)) {
+                    brk++;
+                }
+                if (e.genome.expresses(Capability.SUNPROOF, gen)) {
+                    sun++;
+                }
+                if (e.genome.gearTier(gen) > 0) {
+                    gear++;
+                }
+            }
+            s.capClimb = (double) climb / n;
+            s.capDoor = (double) door / n;
+            s.capBreak = (double) brk / n;
+            s.capSun = (double) sun / n;
+            s.capGear = (double) gear / n;
+        }
         return s;
     }
 }

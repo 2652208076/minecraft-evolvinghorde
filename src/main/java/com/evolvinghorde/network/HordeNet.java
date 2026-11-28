@@ -7,19 +7,17 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
- * HUD 与村落玩法用的数据通道。
+ * HUD 用的数据通道。客户端"看着"哪个僵尸就发一个查询包，服务端回一包这个个体的
+ * 实时状态 + 世界基因池概览。
  *
  * <pre>
  * C2S InfoQueryPacket(entityId 或 -1 表示只要全局)
  * S2C HordeInfoPacket (实体状态 + 全局统计)
- * C2S ShopBuyPacket
- * S2C ArenaStatePacket
- * S2C CoinFloatPacket
- * C2S SkillPacket(槽位号)
  * </pre>
  *
  * 之所以要网络而不是客户端直接读实体：genome / mind 都是服务端对象，客户端拿不到。
- * 技能包只传槽位不传技能名，具体放什么由服务端说了算。
+ * 走"按需查询"而不是"每 tick 广播"，是因为一个服里可能有几十只进化僵尸，
+ * 广播会让带宽随僵尸数量线性增长，而玩家同一时刻只看一只。
  */
 public final class HordeNet {
 

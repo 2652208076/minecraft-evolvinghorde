@@ -3,15 +3,15 @@ package com.evolvinghorde.hub;
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
 import com.evolvinghorde.arena.ArenaSpawnGuard;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.eventbus.api.EventPriority;
 
 /**
  * 全球刷怪闸门：村落模式下主世界不再自然刷出怪物。

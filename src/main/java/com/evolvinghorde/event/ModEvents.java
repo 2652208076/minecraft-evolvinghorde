@@ -29,11 +29,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 游戏内的接入点：
+ * 游戏内的三个接入点：
  * <pre>
  * 1. 原版僵尸生成时按概率替换成进化僵尸（也可用 config 关掉）
  * 2. /evolvinghorde stats | top | spawn | reset 查看与干预进化
- * 3. 决斗场 /evolvinghorde arena build | start | stop
+ * 3. 世界启动日志打印当前进化进度
  * </pre>
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID)
@@ -51,7 +51,7 @@ public final class ModEvents {
         if (entity instanceof EvolvingZombie || !(entity instanceof Zombie)) {
             return;
         }
-        // 只替换普通僵尸；尸壳/漺尸/僵尸猪灵保持原样
+        // 只替换普通僵尸；尸壳/溺尸/僵尸猪灵保持原样
         if (entity.getType() != EntityType.ZOMBIE) {
             return;
         }

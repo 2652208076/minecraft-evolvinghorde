@@ -24,7 +24,7 @@ import java.util.Optional;
  *
  * <pre>
  * 左上角  世界级条：代数、池占用、最佳/均值适应度、能力解锁比例
- * 屏幕中下 个体卡：矄着哪只就显示哪只——代数、已解锁能力、装备档位、血量、适应度、
+ * 屏幕中下 个体卡：瞄着哪只就显示哪只——代数、已解锁能力、装备档位、血量、适应度、
  *          当前动作、击杀数、学习率 η、决策温度 τ、四维性状条
  * </pre>
  *
@@ -172,11 +172,11 @@ public final class HordeHud {
 
         int x = 4 + PAD;
         for (Capability capability : Capability.ALL) {
-            String label = capability.label;
-            g.drawString(font, label + " ", x, 20, TEXT_DIM, false);
-            x += font.width(label + " ");
-            String pct = pieces.get(label) + "%";
-            int color = pieces.get(label) > 0 ? ACCENT : TEXT_DIM;
+            String chunk = capability.label + " ";
+            g.drawString(font, chunk, x, 20, TEXT_DIM, false);
+            x += font.width(chunk);
+            String pct = pieces.get(capability.label) + "%";
+            int color = pieces.get(capability.label) > 0 ? ACCENT : TEXT_DIM;
             g.drawString(font, pct, x, 20, color, false);
             x += font.width(pct) + 6;
         }
@@ -194,6 +194,7 @@ public final class HordeHud {
         int x = x0 + PAD;
         int y = y0 + PAD;
 
+        // 第一行：代数 + 已解锁能力（没有就写"纯肉搏"）
         String gen = "G" + p.generation;
         g.drawString(font, gen, x, y, 0xFFFFC94D, false);
         int gx = x + font.width(gen) + 6;
@@ -204,6 +205,7 @@ public final class HordeHud {
             g.drawString(font, gear, x0 + w - PAD - font.width(gear), y, 0xFFB98CFF, false);
         }
 
+        // 血量条
         y += 12;
         int barW = w - PAD * 2;
         float frac = p.maxHp <= 0.0F ? 0.0F : Math.min(1.0F, p.hp / p.maxHp);
@@ -212,16 +214,19 @@ public final class HordeHud {
         String hpText = String.format("%.1f / %.1f", p.hp, p.maxHp);
         g.drawString(font, hpText, x0 + w - PAD - font.width(hpText), y - 1, TEXT, false);
 
+        // 第二行：适应度 / 击杀 / 动作
         y += 11;
         String l2 = String.format("fit %.2f   击杀 %d   动作 %s", p.fitness, p.kills, p.actionName());
         g.drawString(font, l2, x, y, TEXT, false);
 
+        // 第三行：元基因 + 决断次数
         y += 10;
         String l3 = String.format("η %.3f   τ %.2f   决策 %d   %s",
                 p.learningRate, p.temperature, p.decisions,
                 p.lifetimeTicks > 0 ? (p.lifetimeTicks / 20) + "s" : "");
         g.drawString(font, l3, x, y, TEXT_DIM, false);
 
+        // 四维性状条
         y += 12;
         int slot = barW / 4;
         for (int i = 0; i < 4 && i < Trait.COUNT; i++) {
@@ -235,6 +240,7 @@ public final class HordeHud {
             g.fill(tx, y + 1, tx + (int) (tw * Math.min(1.0F, gene)), y + 4, 0xFF7BD3A8);
         }
 
+        // 能力小方块：亮的=已兑现，暗的=有基因但代数还没兑现（附基因值，方便看"还差多少"）
         y += 10;
         for (Capability capability : Capability.ALL) {
             int idx = capability.ordinal();

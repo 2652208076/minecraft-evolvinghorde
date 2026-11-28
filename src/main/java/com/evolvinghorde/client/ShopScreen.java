@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 决斗场商店。按 K 打开，点一行就买，买完不关界面——连买装备本来就该一口气点完。
- * 行高 20，从顶部往下排；价格与发放全部服务端为准，这里只负责画。
+ * 行高 20，从 y=64 往下排；价格与发放全部服务端为准，这里只负责画。
  */
 public final class ShopScreen extends Screen {
 
