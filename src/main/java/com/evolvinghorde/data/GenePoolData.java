@@ -32,6 +32,9 @@ public final class GenePoolData extends SavedData {
 
     public GenePoolData(long seed) {
         CFG.poolCapacity = EHConfig.poolSize();
+        // 代数斜坡与能力总开关是全局静态量，世界第一次加载时同步一次
+        Genome.RAMP_GENERATIONS = EHConfig.capabilityRamp();
+        Genome.CAPABILITIES_ENABLED = EHConfig.capabilitiesEnabled();
         this.pool = new GenePool(CFG);
         this.rng = new Rng(seed ^ 0x5DEECE66DL);
     }
