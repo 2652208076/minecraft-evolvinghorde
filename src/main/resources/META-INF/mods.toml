@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="evolvinghorde"
+version="0.1.0"
+displayName="Evolving Horde 进化尸群"
+authors="ZhangLiang"
+description='''
+僵尸带基因组出生。每只僵尸的性状（血/攻/速/甲/索敌/自愈/凶性）和 6x12 行为策略网络都是可遗传的；
+每条命在战斗中用策略梯度自我强化，死亡时把学到的权重写回世界基因池，下一代按适应度选择、交叉、变异。
+'''
+
+[[dependencies.evolvinghorde]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.evolvinghorde]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
