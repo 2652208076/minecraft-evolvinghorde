@@ -2,24 +2,61 @@
 
 > 本文件就是 GitHub Release 的正文（CI 发布时直接引用，不发新稿），改这里就等于改发版说明。
 
-## v0.4.1 · 2026-11-28（当前）
+## v0.5.0 · 2026-11-29（当前）
 
-**场地放大：半径 15 → 30**
+**全参数化：决斗场与商店不再有硬编码数字**
 
-- 15 格时第 9 波一次刷 12 只，平均每只只分到 44 平方米，玩家从中心到墙仅 15 格，被两三只压上就只能贴墙；30 格是 179 平方米/只，才做得完“引一群 → 绕高台 → 反手”。
-- 半径不再是写死的常量：新增配置 `arenaRadius`（默认 30，范围 10\~48），并存进世界级 `SavedData`（`evolvinghorde_arena` 的 `radius` 键）。刷怪环、清波判定、击杀发币判定、商店距离校验全部按这个数算。
-- 按半径分两档造型：`r ≥ 22` 大场（墙高 6、中央 5×5 抛光安山岩高台、海晶灯间隔 5）；`r < 22` 小场（墙高 5、3×3 高台）。
-- 新包字段：`ArenaStatePacket` 增加 `radius`，客户端的“能不能开商店”判定不再用写死的 17 格。
-- **老存档兼容**：以前建的半径 15 场地，读档时没有 `radius` 键，会按 15 恢复，不会被误判成 30 而把牌子卡在墙外；想要大场就重新 `arena build` 一次（原地重建，旧金币与波次保留）。
+以前这些数字都写在 Java 里，改玩法要重编译；现在全部搬进 `config/evolvinghorde-common.toml`，改完重启即生效（尺寸类改完要重新 `arena build` 一次）。
+
+`arena` 组（节奏与收益）：
+
+- `arenaRadius`（30）：场地半径，10\~48
+- `legacyRadius`（15）：老存档没有 `radius` 键时的回退值
+- `firstWave`（1）：`arena start` 后从第几波算起
+- `waveCap`（12）/ `waveBase`（3）：每波数量 = waveBase + 波次，再被 waveCap 封顶
+- `spawnInterval`（8）：同一波里每隔多少 tick 刷一只
+- `coinsPerKill`（3）：击杀基础金币（另加当前波次）
+- `clearBonusBase`（10）/ `clearBonusPerWave`（5）：清波奖励 = 基础 + 波次×每波
+- `waveGap`（600）：清波后的休整时间（tick）
+
+`arena.geometry` 组（场地几何）：
+
+- `ringInset`（3）：刷怪环离墙内缩格数
+- `spawnYOffset`（1）：刷怪高度相对地面的上移格数
+- `verticalTolerance`（12）/ `buyMargin`（2）/ `killMargin`（4）/ `scanHeight`（16）：场内判定、商店与结算、击杀判定、扫活体的容差
+- `gateHalfWidth`（2）：门洞半宽（2 = 5 格宽）
+- `bigRadiusThreshold`（22）：大场/小场分界半径
+- `wallHeightBig`（6）/ `wallHeightSmall`（5）：墙高
+- `podiumHalfBig`（2）/ `podiumHalfSmall`（1）：中央高台半宽
+- `lampStepBig`（5）/ `lampStepSmall`（7）：墙顶海晶灯间隔
+
+`shop` 组（售价与数量）：
+
+- `priceScale`（1.0）：全部商品统一倍率，0 就是全免费
+- `priceOverrides`（空）：单件覆盖价，格式 `"编号:价格"`，编号是商店列表顺序（从 0 开始）。例：`["3:150", "4:220"]` 把钻石剑改 150、钻石胸甲改 220
+- `arrowBundle`（16）：一份箭给多少支
+- `starterBread`（8）：新手礼包给多少个面包
+
+同时：客户端的“能不能开商店”判定改用 `buyMargin`，不再与服端容差不同步；`ArenaShop.offer.price()` 改成现算，界面上看到的就是扣的钱。
 
 **附件**
 
-- `evolvinghorde-0.4.1.jar` —— 丢进 `mods/` 即用
-- `EvolvingHorde-0.4.1-source.zip` —— 对应完整源码
-- `duel-arena-1.0.1.mrpack` —— 整合包（Modrinth 格式，MC 1.20.1 + Forge 47.3.0，jar 走 overrides，不依赖外链）。包名在客户端显示为「决斗场」。
+- `evolvinghorde-0.5.0.jar` —— 丢进 `mods/` 即用
+- `EvolvingHorde-0.5.0-source.zip` —— 对应完整源码
+- `duel-arena-1.1.0.mrpack` —— 整合包（Modrinth 格式，MC 1.20.1 + Forge 47.3.0）
 
-**已验证**：本地 `gradle build` 通过（117,474 字节）。半径相关的构造与判定全部改成读 `data.radius`，未留硬编码。
-**未覆盖**：大场的实际观感（刷怪环距墙 3 格、四向门洞宽度是否还合适）需进游戏跑一波才知道。
+**已验证**：本地 `gradle build` 通过（130,036 字节）。
+**未覆盖**：配置取值边界没跑穷举（例如 gateHalfWidth 大于半径时的造型会很难看），要进游戏试才知道。
+
+## v0.4.1 · 2026-11-28
+
+**场地放大：半径 15 → 30**
+
+- 15 格时第 9 波一次刷 12 只，平均每只只分到 44 平方米，玩家从中心到墙仅 15 格；30 格是 179 平方米/只，才做得完“引一群 → 绕高台 → 反手”。
+- 半径不再是写死的常量：新增配置 `arenaRadius`（默认 30，范围 10\~48），并存进世界级 `SavedData`（`evolvinghorde_arena` 的 `radius` 键）。刷怪环、清波判定、击杀发币判定、商店距离校验全部按这个数算。
+- 按半径分两档造型：`r ≥ 22` 大场（墙高 6、中央 5×5 抛光安山岩高台、海晶灯间隔 5）；`r < 22` 小场（墙高 5、3×3 高台）。
+- 新包字段：`ArenaStatePacket` 增加 `radius`，客户端的“能不能开商店”判定不再用写死的 17 格。
+- **老存档兼容**：以前建的半径 15 场地，读档时没有 `radius` 键，会按 15 恢复。
 
 ## v0.4.0 · 2026-11-28
 
@@ -78,7 +115,9 @@
 
 | 版本 | MC | Forge | JDK |
 |---|---|---|---|
-| 0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.4.1 | 1.20.1 | 47.3.0（47.x 均兼容） | 17 |
+| 0.1.0 – 0.5.0 | 1.20.1 | 47.3.0（47.x 均兼容） | 17 |
+
+主 README 里的配置表只列了常用项，完整键名与取值范围以本文件上一节和 `config/evolvinghorde-common.toml` 的注释为准。
 
 ## 版权
 
