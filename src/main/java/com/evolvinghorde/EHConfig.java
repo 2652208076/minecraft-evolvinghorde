@@ -38,6 +38,8 @@ public final class EHConfig {
     public static final ForgeConfigSpec.IntValue ARENA_COINS_PER_KILL;
     /** 决斗场：清完一波后到下一波的间隔（tick）。 */
     public static final ForgeConfigSpec.IntValue ARENA_WAVE_GAP;
+    /** 决斗场：场地半径（格）。15 挤，30 才有走位空间。 */
+    public static final ForgeConfigSpec.IntValue ARENA_RADIUS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -78,6 +80,8 @@ public final class EHConfig {
                 .defineInRange("coinsPerKill", 3, 0, 100);
         ARENA_WAVE_GAP = b.comment("清完一波后的休整时间（tick，20 tick = 1 秒）")
                 .defineInRange("waveGap", 600, 40, 6000);
+        ARENA_RADIUS = b.comment("场地半径（格）：15 很挤，30 才够 12 只同波时走位；改完要重新 build 一次")
+                .defineInRange("arenaRadius", 30, 10, 48);
         b.pop();
 
         SPEC = b.build();
@@ -196,6 +200,14 @@ public final class EHConfig {
             return ARENA_WAVE_GAP.get();
         } catch (IllegalStateException e) {
             return 600;
+        }
+    }
+
+    public static int arenaRadius() {
+        try {
+            return ARENA_RADIUS.get();
+        } catch (IllegalStateException e) {
+            return 30;
         }
     }
 }

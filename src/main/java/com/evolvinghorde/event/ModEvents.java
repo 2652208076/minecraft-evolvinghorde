@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 游戏内的三个接入点：
+ * 游戏内的接入点：
  * <pre>
  * 1. 原版僵尸生成时按概率替换成进化僵尸（也可用 config 关掉）
  * 2. /evolvinghorde stats | top | spawn | reset 查看与干预进化
@@ -90,11 +90,11 @@ public final class ModEvents {
                 .then(Commands.literal("top")
                         .executes(ctx -> showTop(ctx.getSource(), 5))
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 20))
-                                .executes(ctx -> showTop(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count"))))) 
+                                .executes(ctx -> showTop(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count")))))
                 .then(Commands.literal("spawn")
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 32))
                                 .executes(ctx -> spawnZombies(ctx.getSource(),
-                                        IntegerArgumentType.getInteger(ctx, "count"))))) 
+                                        IntegerArgumentType.getInteger(ctx, "count")))))
                 .then(Commands.literal("reset").executes(ctx -> {
                     GenePoolData data = GenePoolData.get(ctx.getSource().getLevel());
                     data.pool().clear();
@@ -120,8 +120,10 @@ public final class ModEvents {
         CommandSourceStack source = ctx.getSource();
         ServerLevel level = source.getLevel();
         BlockPos center = BlockPos.containing(source.getPosition()).above();
-        ArenaBuilder.build(level, center);
+        int radius = EHConfig.arenaRadius();
+        ArenaBuilder.build(level, center, radius);
         ArenaData data = ArenaData.get(level);
+        data.radius = radius;
         data.cx = center.getX();
         data.cy = center.getY();
         data.cz = center.getZ();
@@ -136,7 +138,7 @@ public final class ModEvents {
             source.getPlayer().teleportTo(center.getX() + 0.5D, center.getY() + 1, center.getZ() + 0.5D);
             ArenaManager.sendState(source.getPlayer());
         }
-        source.sendSuccess(() -> Component.literal("决斗场已建成（半径 15，四向有门洞）。站进场地用 /evolvinghorde arena start 开波，按 K 打开商店。"), true);
+        source.sendSuccess(() -> Component.literal("决斗场已建成（半径 " + radius + "，四向有门洞）。站进场地用 /evolvinghorde arena start 开波，按 K 打开商店。"), true);
         return 1;
     }
 
