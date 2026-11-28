@@ -1,21 +1,26 @@
-MIT License
+Evolving Horde / 进化尸群 —— 授权条款
+Copyright (c) 2026 张亮 (ZhangLiang). All rights reserved.
 
-Copyright (c) 2026 ZhangLiang
+一、允许（无需申请）
+1. 下载、安装、游玩本模组，包括个人存档、私人服务器、以及不收费的整合包内置。
+2. 为游玩目的修改本地配置文件（config/evolvinghorde-common.toml）。
+3. 转载本仓库链接、截图、视频与玩法介绍，需注明出处。
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+二、需要事先书面（含 Issue / 私信）许可
+1. 修改源码后以任何形式重新分发（含发布到其他平台、网盘、模组站）。
+2. 将本项目的代码、算法、数据结构移植、摘编到其他项目或作品中。
+3. 用于商业用途：收费整合包、付费服务器、商用模组、付费教程与课程。
+4. 以本项目名义发布衍生版本、分支或"增强版"。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+三、署名要求（获得许可后的强制条款）
+任何经许可的衍生作品，必须在以下位置同时保留原作者署名：
+1. 仓库 / 发布页说明中写明："基于 Evolving Horde（作者：张亮 / ZhangLiang，https://github.com/2652208076）修改"；
+2. 模组元数据（META-INF/mods.toml 的 authors 字段）中保留原作者名字，并在其后追加修改者名字。
+不得删除、替换或弱化原作者署名。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+四、免责
+本模组按"现状"提供，不附带任何明示或暗示的担保。因使用本模组（包括其中的挖掘/破坏方块等行为）造成的存档损坏、服务器事故或数据丢失，作者不承担责任。使用前请自行备份存档。
+
+五、联系
+GitHub: https://github.com/2652208076
+许可申请请通过该账号私信或在本仓库提交 Issue，说明用途、分发范围与是否商用。
