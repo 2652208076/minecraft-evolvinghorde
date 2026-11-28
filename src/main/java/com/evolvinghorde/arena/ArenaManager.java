@@ -26,14 +26,19 @@ import net.minecraftforge.network.PacketDistributor;
 /**
  * 决斗场主循环：刷波、清波结算、金币发放、计分板同步、购买校验。
  *
- * 所有数量与间距都读配置（{@code arena} 分组），代码里不留常数：
- * 波次上限、每波基数、刷怪节奏、清波奖励、刷怪环位置、判定余量全部可调。
+ * 波次难度不是手调的：每只僵尸的基因组都从世界基因池里抽，所以"第几波"本身
+ * 就等于"这个世界进化了多久"——玩家在决斗场里打到第 20 波的时候，
+ * 面对的就是外面世界里同样第 20 代的产物。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ArenaManager {
 
     private ArenaManager() {
     }
+
+    // ------------------------------------------------------------------
+    // 每 tick
+    // ------------------------------------------------------------------
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
@@ -75,6 +80,10 @@ public final class ArenaManager {
             sendState(player);
         }
     }
+
+    // ------------------------------------------------------------------
+    // 波次
+    // ------------------------------------------------------------------
 
     public static void startWave(ServerLevel level, ArenaData data) {
         int count = Math.min(EHConfig.arenaWaveCap(), EHConfig.arenaWaveBase() + data.wave);
@@ -126,6 +135,8 @@ public final class ArenaManager {
                 center.getZ() + Math.sin(angle) * radius,
                 level.random.nextFloat() * 360.0F, 0.0F);
         zombie.assignGenome(GenePoolData.get(level).nextGenome());
+        // 打上场地标记：ArenaSpawnGuard 只放行带标记的个体，别让外面的自然生成混进来
+        zombie.getPersistentData().putBoolean(ArenaSpawnGuard.ARENA_TAG, true);
         level.addFreshEntity(zombie);
     }
 
@@ -141,6 +152,10 @@ public final class ArenaManager {
         }
         broadcast(level, Component.literal("清波奖励 +" + bonus + " 金币，准备下一波"));
     }
+
+    // ------------------------------------------------------------------
+    // 金币
+    // ------------------------------------------------------------------
 
     /** 被杀的那只如果在决斗场内，击杀者拿钱。 */
     public static void onZombieKill(ServerPlayer player, EvolvingZombie zombie) {
@@ -195,6 +210,10 @@ public final class ArenaManager {
         ArenaData data = ArenaData.get(level);
         HordeNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), ArenaStatePacket.of(player, data));
     }
+
+    // ------------------------------------------------------------------
+    // 计分板
+    // ------------------------------------------------------------------
 
     public static void initScoreboard(MinecraftServer server) {
         Scoreboard sb = server.getScoreboard();
