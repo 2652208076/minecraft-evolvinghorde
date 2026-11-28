@@ -34,47 +34,47 @@ jobs:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g'
         run: gradle build --no-daemon --console=plain
 
-      - name: Read version and package sources
+      # 版本号只从 gradle.properties 读，整合包信息只从 pack/modrinth.index.json 读，不在 workflow 里写死
+      - name: Read version, package sources and modpack
         run: |
+          set -e
           VER=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           echo "VER=$VER" >> "$GITHUB_ENV"
+          PACK_VER=$(python3 -c "import json;print(json.load(open('pack/modrinth.index.json'))['versionId'])")
+          PACK_NAME=$(python3 -c "import json;print(json.load(open('pack/modrinth.index.json'))['name'])")
+          echo "PACK_VER=$PACK_VER" >> "$GITHUB_ENV"
+          echo "PACK_NAME=$PACK_NAME" >> "$GITHUB_ENV"
+
           git archive --format=zip --prefix=EvolvingHorde-$VER/ -o EvolvingHorde-$VER-source.zip HEAD
-          ls -l build/libs/
+
+          # 整合包现场打包：Modrinth 格式，jar 放 overrides/mods/，客户端装包就是装 mod
+          rm -rf pack_build
+          mkdir -p pack_build/overrides/mods
+          cp "build/libs/evolvinghorde-$VER.jar" pack_build/overrides/mods/
+          cp pack/modrinth.index.json pack_build/
+          ( cd pack_build && zip -qr "../$PACK_NAME-$PACK_VER.mrpack" modrinth.index.json overrides )
+
+          ls -l build/libs/ *.mrpackEvolvingHorde-$VER-source.zip
+
+      # 发版说明只维护一份：versions/README.md 直接当 Release 正文
+      - name: Collect release notes
+        run: cp versions/README.md notes.md
+
+      # 重复发同一版本时，把 tag 跟着动到本次提交，避免“Release 内容新、tag 指向旧提交”
+      - name: Move tag to this commit
+        run: |
+          git tag -f "v$VER"
+          git push -f origin "refs/tags/v$VER"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VER }}
           name: v${{ env.VER }} · 决斗场
+          body_path: notes.md
+          overwrite_files: true
           fail_on_unmatched_files: true
-          body: |
-            ## Evolving Horde / 进化尸群 v${{ env.VER }}
-
-            Minecraft **1.20.1 · Forge 47.x**。装上后原版僵尸有 35% 概率被替换成带基因组的进化僵尸。
-
-            ### 本版新增：决斗场
-            - `/evolvinghorde arena build` 在你脚下盖一座半径 15 的圆形石砖场（四向 3 格门洞、中央 3×3 高台、墙顶海晶灯）
-            - `/evolvinghorde arena start` 开波，第 N 波刷出 3+N 只（上限 12），**每只基因组都从世界基因池抽** —— 第 20 波就是这个世界第 20 代的血统
-            - 金币：击杀 = `coinsPerKill`（3）+ 当前波次；清波额外 `10 + 波次×5`
-            - 按 **K** 开商店：12 件商品，从 0 金币新手礼包到 200 金币钻石胸甲，含盾 / 弓 / 箭 / 治疗·力量·迅捷药水 / 金苹果，买完直接穿身上
-            - 右上角钱包常驻：金币 / 波次 / 击杀 / 最高波次，结算时飘出 `+N`（清波为绿色）
-            - 四个计分板 objective：`eh_coins` / `eh_kills` / `eh_wave` / `eh_best`
-
-            ### 回顾前几版
-            - **0.3.0** 进化 HUD：按 **I** 开，左上世界条（代数 / 池占用 / best / mean / 能力解锁比例）+ 屏幕中下个体卡（代数、已兑现能力与未兑现的暗色基因值、装备档位、血量、适应度、击杀、当前动作、η / τ、四维性状条）。数据走按需查询包，服务端 96 格距离闸门
-            - **0.2.0** 能力层：攀爬 / 开门 / 挖掘 / 日行 / 装备，表达条件 `capabilityGene × ramp(gen) ≥ 1.0`，`ramp(g)=min(3.0, 1+g/28)`，再叠 `Σcᵢ² ≤ 2.0` 技术预算 —— 能力是基因里早写好的，靠代数兑现，不是脚本发的福利
-            - **0.1.0** 两层学习：外层遗传算法（锦标赛 k=3 / 均匀+混合交叉 α=0.35 / 高斯变异 30%·6% 大跳变 / 功率预算 `Σxᵢ² ≤ 3.2` / 拥挤替换 / 停滞 12 次自动加大步长）+ 内层 REINFORCE 解析梯度，死亡时拉马克回写
-
-            ### 附件
-            - `evolvinghorde-${{ env.VER }}.jar` —— 丢进 `mods/` 即用
-            - `EvolvingHorde-${{ env.VER }}-source.zip` —— 对应的完整源码
-
-            ### 已验证 / 未覆盖
-            专用服务器冒烟通过（配置自动生成、数据包注册无报错）；RCON 端到端跑过 40 只个体入库、装备档位实际穿在个体身上、无 Exception。
-            未覆盖：`DOOR` / `BREAK` 的执行分支需要“连续卡住 20 tick + 有玩家做目标”，无客户端环境未触发；商店 GUI / 钱包飘字的实际观感未验。
-
-            ### 版权
-            版权归张亮（ZhangLiang）所有。可自行下载游玩；二次开发（含移植、重分发、商用整合包）需先联系 [@2652208076](https://github.com/2652208076) 取得许可，且衍生作品的创作者署名必须保留原作者。详见仓库 `LICENSE` 与 README 第 10 章。
           files: |
             build/libs/evolvinghorde-${{ env.VER }}.jar
             EvolvingHorde-${{ env.VER }}-source.zip
+            ${{ env.PACK_NAME }}-${{ env.PACK_VER }}.mrpack
