@@ -12,7 +12,7 @@ import java.util.Map;
  * "玩家想怎么遭遇这套系统"的开关。
  *
  * 原则：代码里不出现魔法数字。决斗场的半径、波次、金币、刷怪节奏、场地造型、
- * 商店价格全部在 {@code arena} / {@code shop} 两个分组里给默认值，改配置即可生效
+ * 商店价格、村落与玩家成长全部在对应分组里给默认值，改配置即可生效
  * （场地尺寸类改完要重新 arena build 一次）。
  */
 public final class EHConfig {
@@ -71,6 +71,39 @@ public final class EHConfig {
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> SHOP_PRICE_OVERRIDES;
     public static final ForgeConfigSpec.IntValue SHOP_ARROW_BUNDLE;
     public static final ForgeConfigSpec.IntValue SHOP_STARTER_BREAD;
+
+    // ---------------- 村落（hub） ----------------
+    public static final ForgeConfigSpec.BooleanValue HUB_ENABLED;
+    public static final ForgeConfigSpec.BooleanValue HUB_NO_NATURAL_SPAWN;
+    public static final ForgeConfigSpec.BooleanValue HUB_ALLOW_PASSIVE;
+    public static final ForgeConfigSpec.BooleanValue HUB_ALLOW_SPAWNER;
+    public static final ForgeConfigSpec.IntValue HUB_ORIGIN_X;
+    public static final ForgeConfigSpec.IntValue HUB_ORIGIN_Y;
+    public static final ForgeConfigSpec.IntValue HUB_ORIGIN_Z;
+
+    // ---------------- 刷怪大厅 ----------------
+    public static final ForgeConfigSpec.IntValue HALL_TIER;
+    public static final ForgeConfigSpec.IntValue HALL_GEN_BASE;
+    public static final ForgeConfigSpec.IntValue HALL_GEN_STEP;
+    public static final ForgeConfigSpec.IntValue HALL_MAX_ALIVE;
+    public static final ForgeConfigSpec.IntValue HALL_SPAWN_INTERVAL;
+    public static final ForgeConfigSpec.IntValue HALL_RESPAWN_DELAY;
+    public static final ForgeConfigSpec.IntValue HALL_COINS;
+    public static final ForgeConfigSpec.BooleanValue HALL_LEARN;
+
+    // ---------------- 1v1 决斗 ----------------
+    public static final ForgeConfigSpec.IntValue DUEL_BASE_GEN;
+    public static final ForgeConfigSpec.IntValue DUEL_LEVEL_CAP;
+    public static final ForgeConfigSpec.IntValue DUEL_TIER_STEP;
+    public static final ForgeConfigSpec.IntValue DUEL_COINS_BASE;
+    public static final ForgeConfigSpec.IntValue DUEL_COINS_PER_LEVEL;
+    public static final ForgeConfigSpec.BooleanValue DUEL_RESET_ON_DEATH;
+    public static final ForgeConfigSpec.IntValue DUEL_RADIUS;
+
+    // ---------------- 玩家成长 ----------------
+    public static final ForgeConfigSpec.DoubleValue PERK_PRICE_SCALE;
+    public static final ForgeConfigSpec.IntValue PERK_SLOTS;
+    public static final ForgeConfigSpec.DoubleValue PERK_COOLDOWN_SCALE;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -154,6 +187,47 @@ public final class EHConfig {
         SHOP_ARROW_BUNDLE = b.comment("一份『箭』给多少支").defineInRange("arrowBundle", 16, 1, 64);
         SHOP_STARTER_BREAD = b.comment("新手礼包给多少个面包").defineInRange("starterBread", 8, 1, 64);
         b.pop();
+
+        b.comment("村落世界（整合包主玩法）").push("hub");
+        HUB_ENABLED = b.comment("总开关：关掉后村落玩法全部失效，行为回到 0.5.x")
+                .define("enabled", true);
+        HUB_NO_NATURAL_SPAWN = b.comment("全局关闭自然刷怪，只在村落的三处场地里遇敌")
+                .define("noNaturalSpawn", true);
+        HUB_ALLOW_PASSIVE = b.comment("放行被动生物（牛羊猪），否则村子里没有活物")
+                .define("allowPassive", true);
+        HUB_ALLOW_SPAWNER = b.comment("放行刷怪笼，默认关")
+                .define("allowSpawner", false);
+        HUB_ORIGIN_X = b.comment("村落原点 X（地面方块所在的那一格）").defineInRange("originX", 0, -20000, 20000);
+        HUB_ORIGIN_Y = b.comment("村落原点 Y：地面顶层方块高度").defineInRange("originY", 4, -64, 300);
+        HUB_ORIGIN_Z = b.comment("村落原点 Z").defineInRange("originZ", 0, -20000, 20000);
+
+        b.comment("刷怪大厅：固定难度，可随时调档").push("hub.hall");
+        HALL_TIER = b.comment("难度档位 1~5，可用 /ehhub hall <档> 在线切换；切换后厅内僵尸全部重刷")
+                .defineInRange("tier", 2, 1, 5);
+        HALL_GEN_BASE = b.comment("1 档的僵尸代际").defineInRange("genBase", 8, 1, 200);
+        HALL_GEN_STEP = b.comment("每升一档加多少代际").defineInRange("genStep", 3, 0, 40);
+        HALL_MAX_ALIVE = b.comment("厅内同时最多几只").defineInRange("maxAlive", 8, 1, 40);
+        HALL_SPAWN_INTERVAL = b.comment("补充一只的间隔（tick）").defineInRange("spawnInterval", 30, 5, 400);
+        HALL_RESPAWN_DELAY = b.comment("清空后多久重新开始进场（tick）").defineInRange("respawnDelay", 100, 20, 1200);
+        HALL_COINS = b.comment("厅内每杀一只的金币").defineInRange("coins", 2, 0, 50);
+        HALL_LEARN = b.comment("厅内僵尸是否写回世界基因池（默认否，保持难度不变）")
+                .define("learn", false);
+
+        b.comment("1v1 决斗场：单挑，死亡重置难度").push("hub.duel");
+        DUEL_BASE_GEN = b.comment("难度 1 时僵尸的代际").defineInRange("baseGen", 3, 1, 200);
+        DUEL_LEVEL_CAP = b.comment("难度上限").defineInRange("levelCap", 20, 1, 100);
+        DUEL_TIER_STEP = b.comment("每多少级装备档 +1").defineInRange("tierStep", 3, 1, 10);
+        DUEL_COINS_BASE = b.comment("单挑胜利基础金币").defineInRange("coinsBase", 10, 0, 200);
+        DUEL_COINS_PER_LEVEL = b.comment("每级额外金币").defineInRange("coinsPerLevel", 5, 0, 100);
+        DUEL_RESET_ON_DEATH = b.comment("玩家死亡后难度归 1").define("resetOnDeath", true);
+        DUEL_RADIUS = b.comment("决斗场半径（格）").defineInRange("radius", 14, 8, 32);
+
+        b.comment("玩家成长：属性与技能（金币购买）").push("perk");
+        PERK_PRICE_SCALE = b.comment("全部成长价格的统一倍率（0.6 = 打六折）")
+                .defineInRange("priceScale", 1.0D, 0.0D, 5.0D);
+        PERK_SLOTS = b.comment("可装配的主动技能数量").defineInRange("slots", 2, 0, 4);
+        PERK_COOLDOWN_SCALE = b.comment("技能冷却倍率（小于 1 更快）")
+                .defineInRange("cooldownScale", 1.0D, 0.2D, 5.0D);
 
         SPEC = b.build();
     }
@@ -313,6 +387,106 @@ public final class EHConfig {
 
     public static int arenaLampStepSmall() {
         return safe(() -> ARENA_LAMP_STEP_SMALL.get(), 7);
+    }
+
+    // ------------------------------------------------------------------
+    // 村落与成长
+    // ------------------------------------------------------------------
+
+    public static boolean hubEnabled() {
+        return safe(() -> HUB_ENABLED.get(), true);
+    }
+
+    public static boolean hubNoNaturalSpawn() {
+        return safe(() -> HUB_NO_NATURAL_SPAWN.get(), true);
+    }
+
+    public static boolean hubAllowPassive() {
+        return safe(() -> HUB_ALLOW_PASSIVE.get(), true);
+    }
+
+    public static boolean hubAllowSpawner() {
+        return safe(() -> HUB_ALLOW_SPAWNER.get(), false);
+    }
+
+    /** 村落原点：地面顶层方块所在的那一格。 */
+    public static net.minecraft.core.BlockPos hubOrigin() {
+        int x = safe(() -> HUB_ORIGIN_X.get(), 0);
+        int y = safe(() -> HUB_ORIGIN_Y.get(), 4);
+        int z = safe(() -> HUB_ORIGIN_Z.get(), 0);
+        return new net.minecraft.core.BlockPos(x, y, z);
+    }
+
+    public static int hallTier() {
+        return safe(() -> HALL_TIER.get(), 2);
+    }
+
+    public static int hallGenBase() {
+        return safe(() -> HALL_GEN_BASE.get(), 8);
+    }
+
+    public static int hallGenStep() {
+        return safe(() -> HALL_GEN_STEP.get(), 3);
+    }
+
+    public static int hallMaxAlive() {
+        return safe(() -> HALL_MAX_ALIVE.get(), 8);
+    }
+
+    public static int hallSpawnInterval() {
+        return safe(() -> HALL_SPAWN_INTERVAL.get(), 30);
+    }
+
+    public static int hallRespawnDelay() {
+        return safe(() -> HALL_RESPAWN_DELAY.get(), 100);
+    }
+
+    public static int hallCoins() {
+        return safe(() -> HALL_COINS.get(), 2);
+    }
+
+    public static boolean hallLearn() {
+        return safe(() -> HALL_LEARN.get(), false);
+    }
+
+    public static int duelBaseGen() {
+        return safe(() -> DUEL_BASE_GEN.get(), 3);
+    }
+
+    public static int duelLevelCap() {
+        return safe(() -> DUEL_LEVEL_CAP.get(), 20);
+    }
+
+    public static int duelTierStep() {
+        return safe(() -> DUEL_TIER_STEP.get(), 3);
+    }
+
+    public static int duelCoinsBase() {
+        return safe(() -> DUEL_COINS_BASE.get(), 10);
+    }
+
+    public static int duelCoinsPerLevel() {
+        return safe(() -> DUEL_COINS_PER_LEVEL.get(), 5);
+    }
+
+    public static boolean duelResetOnDeath() {
+        return safe(() -> DUEL_RESET_ON_DEATH.get(), true);
+    }
+
+    public static int duelRadius() {
+        return safe(() -> DUEL_RADIUS.get(), 14);
+    }
+
+    public static double perkPriceScale() {
+        return safe(() -> PERK_PRICE_SCALE.get(), 1.0D);
+    }
+
+    public static int perkSlots() {
+        return safe(() -> PERK_SLOTS.get(), 2);
+    }
+
+    public static double perkCooldownScale() {
+        return safe(() -> PERK_COOLDOWN_SCALE.get(), 1.0D);
     }
 
     // ------------------------------------------------------------------
