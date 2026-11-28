@@ -54,13 +54,13 @@ jobs:
           cp pack/modrinth.index.json pack_build/
           ( cd pack_build && zip -qr "../$PACK_NAME-$PACK_VER.mrpack" modrinth.index.json overrides )
 
-          ls -l build/libs/ *.mrpackEvolvingHorde-$VER-source.zip
+          ls -l build/libs/ $PACK_NAME-$PACK_VER.mrpack EvolvingHorde-$VER-source.zip
 
       # 发版说明只维护一份：versions/README.md 直接当 Release 正文
       - name: Collect release notes
         run: cp versions/README.md notes.md
 
-      # 重复发同一版本时，把 tag 跟着动到本次提交，避免“Release 内容新、tag 指向旧提交”
+      # 重复发同一版本时，把 tag 跟着动到本次提交，避免"Release 内容新、tag 指向旧提交"
       - name: Move tag to this commit
         run: |
           git tag -f "v$VER"
