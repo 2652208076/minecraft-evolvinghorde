@@ -1,17 +1,36 @@
 package com.evolvinghorde.client;
 
 import com.evolvinghorde.EvolvingHorde;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
 
 /**
- * 客户端只负责一件事：告诉渲染器"这个实体长什么样"。
+ * 客户端注册：实体渲染器、HUD overlay、按键。
  * 纹理直接复用原版僵尸，避免额外资源包体积。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientSetup {
+
+    /** 默认 I 键：切换进化尸群 HUD（原版没有占用这个键）。 */
+    public static final KeyMapping HUD_KEY = new KeyMapping(
+            "key.evolvinghorde.hud",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_I,
+            "key.categories.evolvinghorde");
+
+    /** 默认 K 键：在决斗场里打开商店。 */
+    public static final KeyMapping SHOP_KEY = new KeyMapping(
+            "key.evolvinghorde.shop",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_K,
+            "key.categories.evolvinghorde");
 
     private ClientSetup() {
     }
@@ -19,5 +38,17 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(EvolvingHorde.EVOLVING_ZOMBIE.get(), EvolvingZombieRenderer::new);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        event.register(HUD_KEY);
+        event.register(SHOP_KEY);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll("evolvinghorde_horde", HordeHud::render);
+        event.registerAboveAll("evolvinghorde_arena", ArenaHud::render);
     }
 }
