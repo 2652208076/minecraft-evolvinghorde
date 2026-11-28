@@ -2,10 +2,12 @@ package com.evolvinghorde.entity;
 
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.algo.Action;
+import com.evolvinghorde.algo.Capability;
 import com.evolvinghorde.algo.Genome;
 import com.evolvinghorde.algo.Rng;
 import com.evolvinghorde.algo.Trait;
 import com.evolvinghorde.algo.ZombieMind;
+import com.evolvinghorde.arena.ArenaManager;
 import com.evolvinghorde.data.GenePoolData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -13,12 +15,15 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
@@ -27,8 +32,15 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,7 +49,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <pre>
  * 每 tick：       累加存活时间
- * 每 20 tick：    结算上一窗口回报 -> 策略梯度更新 -> 新观测 -> softmax 采样动作
+ * 每 20 tick：    结算上一窗口回报 -> 策略橡皮更新 -> 新观测 -> softmax 采样动作
  * 每 tick：       执行当前动作（追击 / 突进 / 后撤 / 蓄力 / 呼叫 / 避光）
  * 受伤/造成伤害： 立即写进窗口回报
  * 死亡：          扣 10 分，把基因组 + 这一命学到的权重写回世界基因池
@@ -53,6 +65,11 @@ public class EvolvingZombie extends Zombie {
     private Genome genome;
     private ZombieMind mind;
     private Rng rng;
+
+    /** 这一代兑现了哪些能力（由基因组 × 代数斜坡算出来，不是随机发的）。 */
+    private final boolean[] capabilities = new boolean[Capability.COUNT];
+    private int gearTier;
+    private int breakCooldown;
 
     private final double[] observation = new double[Genome.OBS_SIZE];
     private int currentAction = Action.HOLD;
@@ -108,12 +125,40 @@ public class EvolvingZombie extends Zombie {
     public void assignGenome(Genome genome) {
         this.genome = genome;
         this.mind = new ZombieMind(genome);
+        resolveCapabilities();
         applyGenomeToAttributes();
+        equipForTier();
         updateNameTag();
+    }
+
+    /** 把"基因 × 代数斜坡"翻译成这一只当前真的具备的能力。 */
+    private void resolveCapabilities() {
+        for (Capability capability : Capability.ALL) {
+            this.capabilities[capability.ordinal()] = this.genome.expresses(capability);
+        }
+        this.gearTier = this.genome.gearTier();
+    }
+
+    public boolean hasCapability(Capability capability) {
+        return this.capabilities[capability.ordinal()];
+    }
+
+    public int gearTier() {
+        return this.gearTier;
     }
 
     public Genome genome() {
         return genome;
+    }
+
+    /** 这一只的"脑子"：策略网络 + 这一命的统计。HUD 与统计命令都从这里取值。 */
+    public ZombieMind mind() {
+        return mind;
+    }
+
+    /** 当前正在执行的动作下标（见 {@link Action}）。 */
+    public int currentAction() {
+        return this.currentAction;
     }
 
     private void applyGenomeToAttributes() {
@@ -144,6 +189,7 @@ public class EvolvingZombie extends Zombie {
         this.attackCooldown--;
         this.callCooldown--;
         this.shadeSearchCooldown--;
+        this.breakCooldown--;
 
         if (this.decisionCountdown-- <= 0) {
             this.decisionCountdown = EHConfig.decisionInterval();
@@ -161,6 +207,7 @@ public class EvolvingZombie extends Zombie {
         this.executeAction();
         this.updateSprinting();
         this.updateEnrage();
+        this.applyCapabilities();
 
         if (this.tickCount % 100 == 0) {
             this.updateNameTag();
@@ -304,8 +351,150 @@ public class EvolvingZombie extends Zombie {
         if (best != null) {
             this.getMoveControl().setWantedPosition(best.getX() + 0.5D, best.getY(), best.getZ() + 0.5D, 1.0D);
         } else {
-            // 找不到阴影就站着不动，至少别在正午暴晒下满世界跑
+            // 找不到阴影就贴着最近的方块边缘走，至少别站在正中央暴晒
             this.getMoveControl().setWantedPosition(this.getX(), this.getY(), this.getZ(), 0.0D);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 能力：日行 / 攀爬 / 开门 / 挖掘 / 装备
+    // ------------------------------------------------------------------
+
+    @Override
+    public boolean isSunBurnTick() {
+        if (this.capabilities[Capability.SUNPROOF.ordinal()]) {
+            return false;
+        }
+        return super.isSunBurnTick();
+    }
+
+    private void applyCapabilities() {
+        if (this.capabilities[Capability.SUNPROOF.ordinal()] && this.level().isDay() && this.isOnFire()) {
+            this.setRemainingFireTicks(0);
+        }
+        if (this.capabilities[Capability.CLIMB.ordinal()]) {
+            this.climbIfPossible();
+        }
+        if (this.breakCooldown > 0 || this.stuckTicks <= 20) {
+            return;
+        }
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive()) {
+            return;
+        }
+        if (!this.tryOpenAhead(target)) {
+            this.tryBreakAhead(target);
+        }
+    }
+
+    /** 站在梯子/藤蔓/脚手架里时给一点向上的速度——原版 mob 不会自己爬。 */
+    private void climbIfPossible() {
+        BlockPos pos = this.blockPosition();
+        BlockState state = this.level().getBlockState(pos);
+        if (!state.is(BlockTags.CLIMBABLE)) {
+            state = this.level().getBlockState(pos.above());
+        }
+        if (!state.is(BlockTags.CLIMBABLE)) {
+            return;
+        }
+        Vec3 delta = this.getDeltaMovement();
+        this.setDeltaMovement(delta.x * 0.6D, 0.22D, delta.z * 0.6D);
+    }
+
+    private boolean tryOpenAhead(LivingEntity target) {
+        if (!this.capabilities[Capability.DOOR.ordinal()]) {
+            return false;
+        }
+        BlockPos ahead = this.blockAhead(target);
+        for (int dy = 0; dy <= 1; dy++) {
+            BlockPos pos = ahead.above(dy);
+            BlockState state = this.level().getBlockState(pos);
+            if (state.getBlock() instanceof DoorBlock door) {
+                if (!state.getValue(BlockStateProperties.OPEN)) {
+                    door.setOpen(this, this.level(), state, pos, true);
+                    return true;
+                }
+            } else if (state.getBlock() instanceof FenceGateBlock) {
+                if (!state.getValue(BlockStateProperties.OPEN)) {
+                    this.level().setBlock(pos,
+                            state.setValue(BlockStateProperties.OPEN, true),
+                            Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+                    this.level().levelEvent(null, 1008, pos, 0);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 只挖"软"方块：木板、泥土、玻璃、羊毛这类，石头及以上挖不动。 */
+    private void tryBreakAhead(LivingEntity target) {
+        if (!this.capabilities[Capability.BREAK.ordinal()]) {
+            return;
+        }
+        BlockPos ahead = this.blockAhead(target);
+        for (int dy = 0; dy <= 1; dy++) {
+            BlockPos pos = ahead.above(dy);
+            BlockState state = this.level().getBlockState(pos);
+            if (state.isAir() || state.hasBlockEntity()) {
+                continue;
+            }
+            float hardness = state.getDestroySpeed(this.level(), pos);
+            if (hardness < 0.0F || hardness > 1.2F) {
+                continue;
+            }
+            this.level().destroyBlock(pos, false);
+            this.breakCooldown = 25;
+            this.swing(InteractionHand.MAIN_HAND, true);
+            return;
+        }
+    }
+
+    private BlockPos blockAhead(LivingEntity target) {
+        Vec3 dir = target.position().subtract(this.position());
+        dir = new Vec3(dir.x, 0.0D, dir.z);
+        if (dir.lengthSqr() < 1.0E-4D) {
+            dir = new Vec3(0.0D, 0.0D, 1.0D);
+        }
+        Vec3 unit = dir.normalize();
+        return BlockPos.containing(this.getX() + unit.x * 1.2D,
+                this.getY() + 0.2D, this.getZ() + unit.z * 1.2D);
+    }
+
+    /** 按代数穿装备：1 皮革/木剑 → 2 锁链+铁剑 → 3 全套铁+盾 → 4 钻石头胸+钻石剑。 */
+    private void equipForTier() {
+        switch (this.gearTier) {
+            case 1 -> {
+                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+                this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.WOODEN_SWORD));
+            }
+            case 2 -> {
+                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.CHAINMAIL_CHESTPLATE));
+                this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            }
+            case 3 -> {
+                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+                this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+                this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+                this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            }
+            case 4 -> {
+                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+                this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+                this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+                this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            }
+            default -> {
+                return;
+            }
+        }
+        // 装备不是白送的：掉落率由配置决定，打死才可能拿到
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            this.setDropChance(slot, EHConfig.gearDropChance());
         }
     }
 
@@ -361,8 +550,8 @@ public class EvolvingZombie extends Zombie {
         if (this.genome == null || !EHConfig.showTag()) {
             return;
         }
-        this.setCustomName(Component.literal(String.format("G%d · %.1f", this.genome.generation(),
-                this.mind == null ? 0.0D : this.mind.fitness())));
+        this.setCustomName(Component.literal(String.format("G%d · %s · %.1f", this.genome.generation(),
+                this.genome.capabilitySummary(), this.mind == null ? 0.0D : this.mind.fitness())));
     }
 
     // ------------------------------------------------------------------
@@ -408,6 +597,9 @@ public class EvolvingZombie extends Zombie {
                 this.mind.penalizeDeath(10.0D);
                 GenePoolData.get(serverLevel).commit(this.mind);
             }
+            if (source.getEntity() instanceof ServerPlayer killer) {
+                ArenaManager.onZombieKill(killer, this);
+            }
         }
         super.die(source);
     }
@@ -449,6 +641,7 @@ public class EvolvingZombie extends Zombie {
             this.mind = new ZombieMind(loaded);
             this.mind.restore(tag.getDouble("EHReward"), tag.getInt("EHKills"), tag.getInt("EHTicks"));
             applyGenomeToAttributes();
+            resolveCapabilities();
             if (tag.contains("EHReward")) {
                 this.setHealth(Math.min(this.getMaxHealth(), (float) loaded.maxHealth()));
             }
