@@ -1,16 +1,17 @@
 package com.evolvinghorde.client;
 
+import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
+import com.evolvinghorde.network.ArenaStatePacket;
 import com.evolvinghorde.network.HordeNet;
 import com.evolvinghorde.network.InfoQueryPacket;
-import com.evolvinghorde.network.ArenaStatePacket;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** 客户端 tick：按键切换 HUD / 开商店 + 周期性发查询包。 */
+/** 客户端 tick：按键切换 HUD + 周期性发查询包。 */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, value = Dist.CLIENT)
 public final class HordeClientEvents {
 
@@ -45,7 +46,7 @@ public final class HordeClientEvents {
         }
         double dx = mc.player.getX() - s.cx;
         double dz = mc.player.getZ() - s.cz;
-        double reach = s.radius + 2;
+        double reach = s.radius + EHConfig.arenaBuyMargin();
         if (dx * dx + dz * dz <= reach * reach) {
             mc.setScreen(new ShopScreen());
         }
