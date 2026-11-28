@@ -1,0 +1,69 @@
+package com.evolvinghorde.network;
+
+import com.evolvinghorde.EvolvingHorde;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+/**
+ * HUD 与决斗场的数据通道。
+ *
+ * <pre>
+ * C2S InfoQueryPacket(entityId 或 -1 表示只要全局)
+ * S2C HordeInfoPacket (实体状态 + 全局统计)
+ * C2S ShopBuyPacket(offerId)
+ * S2C ArenaStatePacket(钱包 / 波次 / 战绩)
+ * S2C CoinFloatPacket(飘字)
+ * </pre>
+ *
+ * 之所以要网络而不是客户端直接读实体：genome / mind 都是服务端对象，客户端拿不到。
+ * 走"按需查询"而不是"每 tick 广播"，是因为一个服里可能有几十只进化僵尸，
+ * 广播会让带宽随僵尸数量线性增长，而玩家同一时刻只看一只。
+ */
+public final class HordeNet {
+
+    private static final String PROTOCOL = "1";
+
+    public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
+            .named(new ResourceLocation(EvolvingHorde.MOD_ID, "horde_info"))
+            .networkProtocolVersion(() -> PROTOCOL)
+            .clientAcceptedVersions(PROTOCOL::equals)
+            .serverAcceptedVersions(PROTOCOL::equals)
+            .simpleChannel();
+
+    private HordeNet() {
+    }
+
+    public static void register() {
+        CHANNEL.messageBuilder(InfoQueryPacket.class, 0, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((msg, buf) -> msg.encode(buf))
+                .decoder(InfoQueryPacket::new)
+                .consumerMainThread((msg, ctx) -> msg.handle(ctx))
+                .add();
+
+        CHANNEL.messageBuilder(HordeInfoPacket.class, 1, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((msg, buf) -> msg.encode(buf))
+                .decoder(HordeInfoPacket::new)
+                .consumerMainThread((msg, ctx) -> msg.handle(ctx))
+                .add();
+
+        CHANNEL.messageBuilder(ShopBuyPacket.class, 2, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((msg, buf) -> msg.encode(buf))
+                .decoder(ShopBuyPacket::new)
+                .consumerMainThread((msg, ctx) -> msg.handle(ctx))
+                .add();
+
+        CHANNEL.messageBuilder(ArenaStatePacket.class, 3, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((msg, buf) -> msg.encode(buf))
+                .decoder(ArenaStatePacket::new)
+                .consumerMainThread((msg, ctx) -> msg.handle(ctx))
+                .add();
+
+        CHANNEL.messageBuilder(CoinFloatPacket.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((msg, buf) -> msg.encode(buf))
+                .decoder(CoinFloatPacket::new)
+                .consumerMainThread((msg, ctx) -> msg.handle(ctx))
+                .add();
+    }
+}
