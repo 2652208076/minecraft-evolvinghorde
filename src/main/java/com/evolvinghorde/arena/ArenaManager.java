@@ -112,14 +112,14 @@ public final class ArenaManager {
     }
 
     private static boolean zombiesAlive(ServerLevel level, ArenaData data) {
-        AABB box = new AABB(data.center()).inflate(ArenaBuilder.RADIUS + 4, 16.0D, ArenaBuilder.RADIUS + 4);
+        AABB box = new AABB(data.center()).inflate(data.radius + 4, 16.0D, data.radius + 4);
         return !level.getEntitiesOfClass(EvolvingZombie.class, box, Entity::isAlive).isEmpty();
     }
 
     private static void spawnOne(ServerLevel level, ArenaData data) {
         BlockPos center = data.center();
         double angle = level.random.nextDouble() * Math.PI * 2.0D;
-        double radius = ArenaBuilder.RADIUS - 3;
+        double radius = data.radius - 3;
         EvolvingZombie zombie = EvolvingHorde.EVOLVING_ZOMBIE.get().create(level);
         if (zombie == null) {
             return;
@@ -135,7 +135,7 @@ public final class ArenaManager {
     private static void awardClear(ServerLevel level, ArenaData data) {
         int bonus = 10 + Math.max(1, data.wave) * 5;
         for (ServerPlayer player : level.players()) {
-            if (!ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(), ArenaBuilder.RADIUS + 2)) {
+            if (!ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(), data.radius + 2)) {
                 continue;
             }
             data.recordWave(player, data.wave);
@@ -151,7 +151,7 @@ public final class ArenaManager {
         if (!data.built || !data.active) {
             return;
         }
-        if (!ArenaBuilder.inside(data.center(), zombie.getX(), zombie.getY(), zombie.getZ(), ArenaBuilder.RADIUS + 4)) {
+        if (!ArenaBuilder.inside(data.center(), zombie.getX(), zombie.getY(), zombie.getZ(), data.radius + 4)) {
             return;
         }
         data.addKill(player);
@@ -176,7 +176,7 @@ public final class ArenaManager {
         }
         ServerLevel level = player.serverLevel();
         ArenaData data = ArenaData.get(level);
-        if (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(), ArenaBuilder.RADIUS + 2)) {
+        if (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(), data.radius + 2)) {
             player.displayClientMessage(Component.literal("请站到决斗场里再用商店"), true);
             return;
         }

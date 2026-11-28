@@ -45,7 +45,8 @@ public final class HordeClientEvents {
         }
         double dx = mc.player.getX() - s.cx;
         double dz = mc.player.getZ() - s.cz;
-        if (dx * dx + dz * dz <= 17.0D * 17.0D) {
+        double reach = s.radius + 2;
+        if (dx * dx + dz * dz <= reach * reach) {
             mc.setScreen(new ShopScreen());
         }
     }
