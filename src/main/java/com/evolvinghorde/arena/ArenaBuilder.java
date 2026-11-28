@@ -11,17 +11,29 @@ import net.minecraft.world.level.block.state.BlockState;
  * 好处是：不依赖结构方块、不挑地形（直接削平）、可以随时按参数改尺寸，
  * 玩家在自己存档里 /evolvinghorde arena build 就能原地起一座。
  *
- * 造型：半径 15 的圆形石砖场，四向 3 格宽的门洞，墙高 5，墙顶间隔放海晶灯，
- * 中央 3×3 抛光安山岩高台（领奖台 / 商店台）。
+ * 半径是可调参数（默认 30）：15 格时 12 只同波只有 44 平米/只，被围上就贴墙等死；
+ * 30 格是 179 平米/只，玩家从中心到墙有 30 格，才做得完"引一群 → 绕高台 → 反手"。
  */
 public final class ArenaBuilder {
 
-    public static final int RADIUS = 15;
+    /**
+     * 默认半径 30。按半径把场地分成两档造型：
+     * <pre>
+     *   r &lt; 22  小场：墙高 5、中央 3×3 高台
+     *   r ≥ 22  大场：墙高 6、中央 5×5 高台、灯间隔更密
+     * </pre>
+     */
+    public static final int DEFAULT_RADIUS = 30;
+    private static final int MIN_RADIUS = 8;
 
     private ArenaBuilder() {
     }
 
     public static void build(ServerLevel level, BlockPos center) {
+        build(level, center, DEFAULT_RADIUS);
+    }
+
+    public static void build(ServerLevel level, BlockPos center, int radius) {
         BlockState floor = Blocks.SMOOTH_STONE.defaultBlockState();
         BlockState ring = Blocks.STONE_BRICKS.defaultBlockState();
         BlockState wall = Blocks.STONE_BRICKS.defaultBlockState();
@@ -29,7 +41,12 @@ public final class ArenaBuilder {
         BlockState lamp = Blocks.SEA_LANTERN.defaultBlockState();
         BlockState podium = Blocks.POLISHED_ANDESITE.defaultBlockState();
 
-        int r = RADIUS;
+        int r = Math.max(MIN_RADIUS, radius);
+        boolean large = r >= 22;
+        int wallHeight = large ? 6 : 5;
+        int podiumHalf = large ? 2 : 1;
+        int lampStep = large ? 5 : 7;
+
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
                 int d2 = dx * dx + dz * dz;
@@ -42,7 +59,7 @@ public final class ArenaBuilder {
                 level.setBlock(base, d2 > (r - 2) * (r - 2) ? ring : floor, 3);
                 // 清空场内上方空间（别让树、山坡伸进场地）
                 if (d2 <= (r - 1) * (r - 1)) {
-                    for (int dy = 1; dy <= 8; dy++) {
+                    for (int dy = 1; dy <= wallHeight + 4; dy++) {
                         level.setBlock(base.above(dy), Blocks.AIR.defaultBlockState(), 3);
                     }
                 }
@@ -61,16 +78,18 @@ public final class ArenaBuilder {
                 if (gate) {
                     continue;
                 }
-                for (int dy = 1; dy <= 5; dy++) {
+                for (int dy = 1; dy <= wallHeight; dy++) {
                     level.setBlock(center.offset(dx, dy, dz),
-                            dy == 5 ? slab : (dy == 3 && (dx + dz) % 7 == 0 ? lamp : wall), 3);
+                            dy == wallHeight ? slab
+                                    : (dy == wallHeight - 2 && (dx + dz) % lampStep == 0 ? lamp : wall),
+                            3);
                 }
             }
         }
 
-        // 中央高台
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
+        // 中央高台（大场 5×5，小场 3×3）
+        for (int dx = -podiumHalf; dx <= podiumHalf; dx++) {
+            for (int dz = -podiumHalf; dz <= podiumHalf; dz++) {
                 level.setBlock(center.offset(dx, 1, dz), podium, 3);
             }
         }

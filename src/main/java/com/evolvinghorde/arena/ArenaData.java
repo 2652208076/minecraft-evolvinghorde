@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 决斗场的存档：场地坐标、波次进度、每个玩家的金币 / 击杀 / 最高波次。
+ * 决斗场的存档：场地坐标、半径、波次进度、每个玩家的金币 / 击杀 / 最高波次。
  *
  * 金币挂在这里而不是挂在 Player 上，是因为它属于"这个场子里的战绩"，
  * 换维度、重登录都还在，但不会污染玩家的常规背包数据。
@@ -24,6 +24,8 @@ public final class ArenaData extends SavedData {
     public int cx;
     public int cy;
     public int cz;
+    /** 场地半径。刷怪环、清波判定、商店距离全部按它算，改大小只改这一个数。 */
+    public int radius = ArenaBuilder.DEFAULT_RADIUS;
     public boolean built;
     public boolean active;
     public int wave;
@@ -86,11 +88,14 @@ public final class ArenaData extends SavedData {
         }
     }
 
+    // ------------------------------------------------------------------
+
     @Override
     public CompoundTag save(CompoundTag tag) {
         tag.putInt("cx", this.cx);
         tag.putInt("cy", this.cy);
         tag.putInt("cz", this.cz);
+        tag.putInt("radius", this.radius);
         tag.putBoolean("built", this.built);
         tag.putBoolean("active", this.active);
         tag.putInt("wave", this.wave);
@@ -107,6 +112,8 @@ public final class ArenaData extends SavedData {
         data.cx = tag.getInt("cx");
         data.cy = tag.getInt("cy");
         data.cz = tag.getInt("cz");
+        // 老存档（半径 15 时代）没有这个键，按旧尺寸恢复，别把已建好的场子当成 30
+        data.radius = tag.contains("radius") ? tag.getInt("radius") : 15;
         data.built = tag.getBoolean("built");
         data.active = tag.getBoolean("active");
         data.wave = tag.getInt("wave");

@@ -10,7 +10,7 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** S2C：钱包 / 波次 / 战绩 + 场地坐标（客户端据此判断能不能开商店）。 */
+/** S2C：钱包 / 波次 / 战绩 + 场地坐标与半径（客户端据此判断能不能开商店）。 */
 public final class ArenaStatePacket {
 
     public int coins;
@@ -24,6 +24,7 @@ public final class ArenaStatePacket {
     public int cx;
     public int cy;
     public int cz;
+    public int radius;
 
     public ArenaStatePacket() {
     }
@@ -41,6 +42,7 @@ public final class ArenaStatePacket {
         p.cx = data.cx;
         p.cy = data.cy;
         p.cz = data.cz;
+        p.radius = data.radius;
         return p;
     }
 
@@ -56,6 +58,7 @@ public final class ArenaStatePacket {
         this.cx = buf.readInt();
         this.cy = buf.readInt();
         this.cz = buf.readInt();
+        this.radius = buf.readVarInt();
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -70,6 +73,7 @@ public final class ArenaStatePacket {
         buf.writeInt(this.cx);
         buf.writeInt(this.cy);
         buf.writeInt(this.cz);
+        buf.writeVarInt(this.radius);
     }
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
