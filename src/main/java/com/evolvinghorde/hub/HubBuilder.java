@@ -3,7 +3,11 @@ package com.evolvinghorde.hub;
 import com.evolvinghorde.EHConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Random;
@@ -116,6 +120,7 @@ public final class HubBuilder {
                 set(level, o, dx, 0, dz, STONE_BRICK);
             }
         }
+        // 灯柱：沿两条主街，每 8 格一组，柱子 3 格高，顶上一盏灯笼
         for (int dx = west + 4; dx <= east - 4; dx += 8) {
             if (Math.abs(dx) <= 3) {
                 continue;
@@ -169,6 +174,7 @@ public final class HubBuilder {
         int h = HubZones.MAIN_HALF;
         int wallH = 7;
         floor(level, o, -h, -h, h, h, SMOOTH);
+        // 地面花纹：中间 5×5 抛光石，四条向外的内嵌线
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 set(level, o, dx, 0, dz, CHISELED);
@@ -181,6 +187,7 @@ public final class HubBuilder {
             set(level, o, i, 0, 0, STONE_BRICK);
             set(level, o, 0, 0, i, STONE_BRICK);
         }
+        // 外墙 + 四向 3 格门洞
         for (int dx = -h; dx <= h; dx++) {
             for (int dz = -h; dz <= h; dz++) {
                 boolean edge = Math.abs(dx) == h || Math.abs(dz) == h;
@@ -198,6 +205,7 @@ public final class HubBuilder {
                 }
             }
         }
+        // 檐口与屋顶：玻璃采光，四角錾制石砖柱
         for (int dx = -h; dx <= h; dx++) {
             for (int dz = -h; dz <= h; dz++) {
                 boolean edge = Math.abs(dx) >= h - 1 || Math.abs(dz) >= h - 1;
@@ -212,6 +220,7 @@ public final class HubBuilder {
                 set(level, o, sx * (h - 3), wallH - 1, sz * (h - 3), LAMP);
             }
         }
+        // 中庭陈设：钟、讲台、切石机（技能台）、铁砧（商店台）、四个木桶
         set(level, o, 0, 1, 0, Blocks.BELL.defaultBlockState());
         set(level, o, 0, 1, -6, DEEPSLATE_TILE);
         set(level, o, 0, 2, -6, Blocks.LECTERN.defaultBlockState());
@@ -221,6 +230,7 @@ public final class HubBuilder {
         set(level, o, 4, 1, -4, Blocks.BARREL.defaultBlockState());
         set(level, o, -4, 1, 4, Blocks.BARREL.defaultBlockState());
         set(level, o, 4, 1, 4, Blocks.BARREL.defaultBlockState());
+        // 二层回廊（贴墙一圈）
         for (int dx = -h + 1; dx <= h - 1; dx++) {
             for (int dz = -h + 1; dz <= h - 1; dz++) {
                 boolean ring = Math.abs(dx) >= h - 4 || Math.abs(dz) >= h - 4;
@@ -256,11 +266,13 @@ public final class HubBuilder {
                 }
             }
         }
+        // 玻璃顶：观战层，上方留一格高的空腔
         for (int dx = cx - h; dx <= cx + h; dx++) {
             for (int dz = -h; dz <= h; dz++) {
                 set(level, o, dx, wallH + 1, dz, GLASS);
             }
         }
+        // 北墙一排红石灯（状态灯，默认灭），南墙四个木桶当补给点
         for (int i = 0; i < 8; i++) {
             int dx = cx - h + 6 + i * 4;
             set(level, o, dx, wallH - 4, -h + 1, Blocks.REDSTONE_LAMP.defaultBlockState());
@@ -268,12 +280,23 @@ public final class HubBuilder {
         for (int i = 0; i < 4; i++) {
             set(level, o, cx - 3 + i * 2, 1, h - 2, Blocks.BARREL.defaultBlockState());
         }
+        // 地面中央一个深板岩圆台，作为入场标记
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) {
                 if (dx * dx + dz * dz <= 16) {
                     set(level, o, cx + dx, 0, dz, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
                 }
             }
+        }
+        // 训练站位：东侧一排五个 3×3 深板岩台，从北到南难度递增，台边一盏海晶灯标号
+        for (int i = 0; i < 5; i++) {
+            int z = -8 + i * 4;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    set(level, o, cx + 6 + dx, 0, z + dz, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                }
+            }
+            set(level, o, cx + 8, 0, z, LAMP);
         }
     }
 
@@ -301,6 +324,7 @@ public final class HubBuilder {
                 }
             }
         }
+        // 两个出战台（东西各一）与四角灯
         for (int i = -1; i <= 1; i++) {
             for (int j = -1; j <= 1; j++) {
                 set(level, o, cx - 8 + i, 0, j, CHISELED);
@@ -319,6 +343,7 @@ public final class HubBuilder {
         int cz = HubZones.PARK_CZ;
         int h = HubZones.PARK_HALF;
         floor(level, o, -h, cz - h, h, cz + h, GRASS);
+        // 起点平台
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = 0; dz <= 4; dz++) {
                 set(level, o, dx, 1, cz + h - 2 - dz, SPRUCE);
@@ -336,14 +361,20 @@ public final class HubBuilder {
                     set(level, o, dx + a, dy, dz + b, SPRUCE);
                 }
             }
+            // 每两段平台中心嵌一盏海晶灯：既是落脚点提示，也是"检查点"的视觉标记
+            if (step % 2 == 0) {
+                set(level, o, dx, dy, dz, LAMP);
+            }
             dy += 2;
         }
+        // 终点：金块台 + 海晶灯
         for (int a = -2; a <= 2; a++) {
             for (int b = -2; b <= 2; b++) {
                 set(level, o, dx + a, dy, dz + b, Blocks.GOLD_BLOCK.defaultBlockState());
             }
         }
         set(level, o, dx, dy + 1, dz, LAMP);
+        // 塔基四角云杉原木
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
                 for (int y = 1; y <= HubZones.PARK_TOP; y++) {
@@ -366,6 +397,7 @@ public final class HubBuilder {
             for (int dz = cz - h; dz <= cz + h; dz++) {
                 boolean edge = Math.abs(dx) == h || Math.abs(dz - cz) == h;
                 if (edge) {
+                    // 南侧留一个 3 格宽的入口
                     boolean entrance = Math.abs(dx) <= 1 && dz > cz + h - 2;
                     for (int dy = 1; dy <= 3; dy++) {
                         if (!entrance) {
@@ -381,6 +413,7 @@ public final class HubBuilder {
                 }
             }
         }
+        // 中心宝箱：内容不在这里塞，交给 MazeLoot 按玩家冷却随机刷新
         set(level, o, 0, 1, cz, CHEST);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -399,6 +432,7 @@ public final class HubBuilder {
         int hx = HubZones.RANGE_HALF_X;
         int hz = HubZones.RANGE_HALF_Z;
         floor(level, o, cx - hx, cz - hz, cx + hx, cz + hz, GRASS);
+        // 三面矮栅栏，北侧（靶位）立三个标靶
         for (int dx = cx - hx; dx <= cx + hx; dx++) {
             for (int dz = cz - hz; dz <= cz + hz; dz++) {
                 boolean edge = dx == cx - hx || dx == cx + hx || dz == cz - hz || dz == cz + hz;
@@ -413,6 +447,7 @@ public final class HubBuilder {
             set(level, o, cx + i * 4, 1, cz - hz + 1, TARGET);
             set(level, o, cx + i * 4, 1, cz - hz + 2, LAMP);
         }
+        // 射击线
         for (int dx = cx - hx + 1; dx <= cx + hx - 1; dx++) {
             set(level, o, dx, 0, cz + 2, SMOOTH);
         }

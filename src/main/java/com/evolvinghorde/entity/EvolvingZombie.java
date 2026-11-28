@@ -22,8 +22,8 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
@@ -49,7 +49,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <pre>
  * 每 tick：       累加存活时间
- * 每 20 tick：    结算上一窗口回报 -> 策略橡皮更新 -> 新观测 -> softmax 采样动作
+ * 每 20 tick：    结算上一窗口回报 -> 策略梯度更新 -> 新观测 -> softmax 采样动作
  * 每 tick：       执行当前动作（追击 / 突进 / 后撤 / 蓄力 / 呼叫 / 避光）
  * 受伤/造成伤害： 立即写进窗口回报
  * 死亡：          扣 10 分，把基因组 + 这一命学到的权重写回世界基因池
@@ -70,6 +70,8 @@ public class EvolvingZombie extends Zombie {
     private final boolean[] capabilities = new boolean[Capability.COUNT];
     private int gearTier;
     private int breakCooldown;
+    /** 训练桩之类需要固定名牌的场合：非 null 时优先于默认的 G/能力/适应度名牌。 */
+    private String labelOverride;
 
     private final double[] observation = new double[Genome.OBS_SIZE];
     private int currentAction = Action.HOLD;
@@ -145,6 +147,16 @@ public class EvolvingZombie extends Zombie {
 
     public int gearTier() {
         return this.gearTier;
+    }
+
+    /**
+     * 外部强制指定装备档位（1v1 决斗按等级发装备用）。
+     * 不受 GEAR 能力基因影响：陪练的手感要跟难度等级走，而不是跟随机血统走。
+     */
+    public void forceGearTier(int tier) {
+        this.gearTier = Math.max(0, Math.min(5, tier));
+        equipForTier();
+        updateNameTag();
     }
 
     public Genome genome() {
@@ -488,6 +500,15 @@ public class EvolvingZombie extends Zombie {
                 this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
                 this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
             }
+            case 5 -> {
+                // 最高档：下界合金。决斗到后期必须拿它当门槛，不然"最强"没有意义。
+                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+                this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+                this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
+                this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            }
             default -> {
                 return;
             }
@@ -547,11 +568,28 @@ public class EvolvingZombie extends Zombie {
     }
 
     private void updateNameTag() {
-        if (this.genome == null || !EHConfig.showTag()) {
+        if (this.genome == null) {
+            return;
+        }
+        if (this.labelOverride != null) {
+            this.setCustomName(Component.literal(this.labelOverride));
+            this.setCustomNameVisible(true);
+            return;
+        }
+        if (!EHConfig.showTag()) {
             return;
         }
         this.setCustomName(Component.literal(String.format("G%d · %s · %.1f", this.genome.generation(),
                 this.genome.capabilitySummary(), this.mind == null ? 0.0D : this.mind.fitness())));
+    }
+
+    /**
+     * 固定名牌（训练桩用它标注站位与档位）。
+     * 置 null 可恢复默认的 G/能力/适应度名牌。
+     */
+    public void setLabelOverride(String label) {
+        this.labelOverride = label;
+        updateNameTag();
     }
 
     // ------------------------------------------------------------------
@@ -592,10 +630,18 @@ public class EvolvingZombie extends Zombie {
     @Override
     public void die(DamageSource source) {
         if (!this.level().isClientSide && this.genome != null && this.level() instanceof ServerLevel serverLevel) {
+            // 村落里的陪练（刷怪厅 / 1v1 决斗）默认不入世界基因池：它们只是按档位生成的对手，
+            // 写回去等于让"练习赛"污染野外血统，玩家刷得越多野外越怪。
+            // hub.hall.learn 可以单独放开刷怪厅（想做"边打边长"的养蛊厅就打开它），1v1 永远不写回。
+            boolean duel = this.getPersistentData().getBoolean("EH_Duel");
+            boolean hall = this.getPersistentData().getBoolean("EH_Hall");
+            boolean skipCommit = duel || (hall && !EHConfig.hallLearn());
             if (this.mind != null) {
                 this.mind.learn(this.windowReward);
                 this.mind.penalizeDeath(10.0D);
-                GenePoolData.get(serverLevel).commit(this.mind);
+                if (!skipCommit) {
+                    GenePoolData.get(serverLevel).commit(this.mind);
+                }
             }
             if (source.getEntity() instanceof ServerPlayer killer) {
                 ArenaManager.onZombieKill(killer, this);

@@ -35,6 +35,7 @@ public final class HubZones {
     public static final int RANGE_CX = 48;
     public static final int RANGE_CZ = 48;
 
+    /** 主服务大厅中心世界坐标 */
     public static BlockPos mainCenter() {
         return EHConfig.hubOrigin();
     }
@@ -81,5 +82,19 @@ public final class HubZones {
     /** 三处战斗场地之一。 */
     public static boolean inAnyCombat(double x, double z) {
         return inHall(x, z) || inDuel(x, z);
+    }
+
+    public static boolean inPark(double x, double z) {
+        return within(parkCenter(), x, z, PARK_HALF + 2);
+    }
+
+    public static boolean inMaze(double x, double z) {
+        return within(mazeCenter(), x, z, MAZE_HALF + 2);
+    }
+
+    public static boolean inRange(double x, double z) {
+        int dx = Math.abs((int) Math.round(x - rangeCenter().getX()));
+        int dz = Math.abs((int) Math.round(z - rangeCenter().getZ()));
+        return dx <= RANGE_HALF_X + 1 && dz <= RANGE_HALF_Z + 1;
     }
 }

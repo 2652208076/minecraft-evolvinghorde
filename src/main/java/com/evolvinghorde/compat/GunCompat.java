@@ -1,0 +1,102 @@
+package com.evolvinghorde.compat;
+
+import com.evolvinghorde.EHConfig;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/**
+ * 枪械联动（软依赖）。
+ *
+ * 这个模组不依赖任何枪械模组编译，也不往仓库里塞别人的 jar。做法是"按 id 查注册表"：
+ * 配置里写了 {@code tacz:modern_kinetic_gun}，玩家真的装了 TACZ 就能查到这把枪，
+ * 没装就查不到，整组功能安静地失效，不会崩、不会在日志里刷错误。
+ *
+ * 当前联动点：
+ * <ul>
+ *   <li>{@code /ehhub gun}：主厅领一把配置好的枪 + 若干弹药（每个玩家只能领一次，存在 NBT）；</li>
+ *   <li>靶场计分：投射物命中原版标靶就算分，枪打出的实体弹同样算；
+ *       纯 hitscan 的枪（TACZ 大部分枪）不产生实体，需要模组自己的命中回调，
+ *       这里留了 {@code RangeScore.recordGunHit} 作为接入点。</li>
+ * </ul>
+ */
+public final class GunCompat {
+
+    private GunCompat() {
+    }
+
+    private static Item item(String id) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl == null) {
+            return null;
+        }
+        Item item = BuiltInRegistries.ITEM.get(rl);
+        return (item == null || item == Items.AIR) ? null : item;
+    }
+
+    public static boolean available() {
+        return item(EHConfig.gunItemId()) != null;
+    }
+
+    /** 给玩家发一套枪械（一次性）。返回是否发放成功。 */
+    public static boolean giveKit(ServerPlayer player) {
+        Item gun = item(EHConfig.gunItemId());
+        if (gun == null) {
+            player.displayClientMessage(Component.literal("没找到枪械物品 " + EHConfig.gunItemId()
+                    + "：先装对应的枪械模组，或改 compat.gun.itemId"), true);
+            return false;
+        }
+        if (player.getPersistentData().getBoolean("ehGunKit")) {
+            player.displayClientMessage(Component.literal("这套枪械已经领过了"), true);
+            return false;
+        }
+        ItemStack stack = new ItemStack(gun);
+        applyNbt(stack, EHConfig.gunNbt());
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        Item ammo = item(EHConfig.gunAmmoId());
+        if (ammo != null) {
+            ItemStack bullets = new ItemStack(ammo, EHConfig.gunAmmoCount());
+            applyNbt(bullets, EHConfig.ammoNbt());
+            if (!player.getInventory().add(bullets)) {
+                player.drop(bullets, false);
+            }
+        }
+        player.getPersistentData().putBoolean("ehGunKit", true);
+        player.displayClientMessage(Component.literal("枪械已发放：" + EHConfig.gunItemId()
+                + (ammo != null ? "，弹药 " + EHConfig.gunAmmoCount() : "（弹药 id 没找到，自己补）")), true);
+        return true;
+    }
+
+    /** 只补弹药（商店里的"弹药 ×N"走这里）。 */
+    public static void giveAmmo(ServerPlayer player) {
+        Item ammo = item(EHConfig.gunAmmoId());
+        if (ammo == null) {
+            player.displayClientMessage(Component.literal("没找到弹药 " + EHConfig.gunAmmoId()
+                    + "：检查 compat.gun.ammoId"), true);
+            return;
+        }
+        ItemStack bullets = new ItemStack(ammo, EHConfig.gunAmmoCount());
+        applyNbt(bullets, EHConfig.ammoNbt());
+        if (!player.getInventory().add(bullets)) {
+            player.drop(bullets, false);
+        }
+    }
+
+    /** 把 "key=value" 形式的配置写进物品 NBT；格式不对就什么都不做。 */
+    private static void applyNbt(ItemStack stack, String spec) {
+        String s = spec == null ? "" : spec.trim();
+        if (s.isEmpty() || !s.contains("=")) {
+            return;
+        }
+        String[] kv = s.split("=", 2);
+        if (!kv[0].trim().isEmpty()) {
+            stack.getOrCreateTag().putString(kv[0].trim(), kv[1].trim());
+        }
+    }
+}

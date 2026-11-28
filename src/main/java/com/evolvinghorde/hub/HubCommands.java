@@ -53,7 +53,10 @@ public final class HubCommands {
                                                 IntegerArgumentType.getInteger(ctx, "slot"),
                                                 StringArgumentType.getString(ctx, "skill"))))))
                 .then(Commands.literal("info")
-                        .executes(ctx -> info(ctx.getSource()))));
+                        .executes(ctx -> info(ctx.getSource())))
+                .then(Commands.literal("gun")
+                        .requires(src -> src.hasPermission(2))
+                        .executes(ctx -> gun(ctx.getSource()))));
     }
 
     private static int build(CommandSourceStack source) {
@@ -107,6 +110,15 @@ public final class HubCommands {
             return 0;
         }
         return Perks.equip(player, slot, skill.toLowerCase()) ? 1 : 0;
+    }
+
+    private static int gun(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("只有玩家能领枪"));
+            return 0;
+        }
+        return com.evolvinghorde.compat.GunCompat.giveKit(player) ? 1 : 0;
     }
 
     private static int info(CommandSourceStack source) {

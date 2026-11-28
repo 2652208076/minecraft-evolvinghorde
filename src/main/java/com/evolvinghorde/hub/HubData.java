@@ -21,6 +21,10 @@ public final class HubData extends SavedData {
     public int originY;
     public int originZ;
     public int hallTier = -1;
+    /** 刷怪厅下一次允许刷新的游戏刻（死亡后的休整期由它控制）。 */
+    public long hallNextSpawn;
+    /** 五个训练站位各自的休整截止刻：杀掉一站只影响那一站，别让整厅陪着等。 */
+    public final long[] stationNext = new long[5];
 
     public static HubData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(HubData::load, HubData::new, NAME);
@@ -54,6 +58,30 @@ public final class HubData extends SavedData {
         setDirty();
     }
 
+    /** 厅内陪练死亡后，延后下一只的入场时间。 */
+    public void delayHallSpawn(long until) {
+        this.hallNextSpawn = until;
+        setDirty();
+    }
+
+    public boolean hallReady(long now) {
+        return now >= this.hallNextSpawn;
+    }
+
+    public boolean stationReady(int station, long now) {
+        if (station < 0 || station >= this.stationNext.length) {
+            return true;
+        }
+        return now >= this.stationNext[station];
+    }
+
+    public void delayStation(int station, long until) {
+        if (station >= 0 && station < this.stationNext.length) {
+            this.stationNext[station] = until;
+            setDirty();
+        }
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag) {
         tag.putBoolean("built", this.built);
@@ -61,6 +89,8 @@ public final class HubData extends SavedData {
         tag.putInt("oy", this.originY);
         tag.putInt("oz", this.originZ);
         tag.putInt("hallTier", this.hallTier);
+        tag.putLong("hallNext", this.hallNextSpawn);
+        tag.putLongArray("stationNext", this.stationNext);
         return tag;
     }
 
@@ -71,6 +101,11 @@ public final class HubData extends SavedData {
         data.originY = tag.getInt("oy");
         data.originZ = tag.getInt("oz");
         data.hallTier = tag.contains("hallTier") ? tag.getInt("hallTier") : -1;
+        data.hallNextSpawn = tag.contains("hallNext") ? tag.getLong("hallNext") : 0L;
+        long[] saved = tag.getLongArray("stationNext");
+        for (int i = 0; i < data.stationNext.length && i < saved.length; i++) {
+            data.stationNext[i] = saved[i];
+        }
         return data;
     }
 }

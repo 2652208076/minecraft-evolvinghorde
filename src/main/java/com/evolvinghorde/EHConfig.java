@@ -12,7 +12,7 @@ import java.util.Map;
  * "玩家想怎么遭遇这套系统"的开关。
  *
  * 原则：代码里不出现魔法数字。决斗场的半径、波次、金币、刷怪节奏、场地造型、
- * 商店价格、村落与玩家成长全部在对应分组里给默认值，改配置即可生效
+ * 商店价格全部在 {@code arena} / {@code shop} 两个分组里给默认值，改配置即可生效
  * （场地尺寸类改完要重新 arena build 一次）。
  */
 public final class EHConfig {
@@ -95,15 +95,36 @@ public final class EHConfig {
     public static final ForgeConfigSpec.IntValue DUEL_BASE_GEN;
     public static final ForgeConfigSpec.IntValue DUEL_LEVEL_CAP;
     public static final ForgeConfigSpec.IntValue DUEL_TIER_STEP;
+    public static final ForgeConfigSpec.IntValue DUEL_GEN_PER_LEVEL;
     public static final ForgeConfigSpec.IntValue DUEL_COINS_BASE;
     public static final ForgeConfigSpec.IntValue DUEL_COINS_PER_LEVEL;
     public static final ForgeConfigSpec.BooleanValue DUEL_RESET_ON_DEATH;
     public static final ForgeConfigSpec.IntValue DUEL_RADIUS;
+    public static final ForgeConfigSpec.IntValue DUEL_COUNTDOWN;
+    public static final ForgeConfigSpec.DoubleValue DUEL_STREAK_BONUS;
+    public static final ForgeConfigSpec.IntValue DUEL_STREAK_CAP;
+
+    // ---------------- 跑酷 / 靶场 / 迷宫 ----------------
+    public static final ForgeConfigSpec.IntValue PARK_REWARD;
+    public static final ForgeConfigSpec.IntValue PARK_RECORD_BONUS;
+    public static final ForgeConfigSpec.IntValue RANGE_COMBO_WINDOW;
+    public static final ForgeConfigSpec.IntValue RANGE_COMBO_MAX;
+    public static final ForgeConfigSpec.IntValue MAZE_COOLDOWN;
+    public static final ForgeConfigSpec.IntValue HALL_MILESTONE;
+    public static final ForgeConfigSpec.IntValue HALL_MILESTONE_COINS;
 
     // ---------------- 玩家成长 ----------------
     public static final ForgeConfigSpec.DoubleValue PERK_PRICE_SCALE;
     public static final ForgeConfigSpec.IntValue PERK_SLOTS;
     public static final ForgeConfigSpec.DoubleValue PERK_COOLDOWN_SCALE;
+
+    // ---------------- 枪械联动 ----------------
+    public static final ForgeConfigSpec.ConfigValue<String> GUN_ITEM_ID;
+    public static final ForgeConfigSpec.ConfigValue<String> GUN_AMMO_ID;
+    public static final ForgeConfigSpec.ConfigValue<String> GUN_NBT;
+    public static final ForgeConfigSpec.ConfigValue<String> AMMO_NBT;
+    public static final ForgeConfigSpec.IntValue GUN_AMMO_COUNT;
+    public static final ForgeConfigSpec.IntValue GUN_RANGE_BONUS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -212,15 +233,36 @@ public final class EHConfig {
         HALL_COINS = b.comment("厅内每杀一只的金币").defineInRange("coins", 2, 0, 50);
         HALL_LEARN = b.comment("厅内僵尸是否写回世界基因池（默认否，保持难度不变）")
                 .define("learn", false);
+        HALL_MILESTONE = b.comment("同一训练桩累计击杀到多少只算一个里程碑").defineInRange("milestone", 10, 1, 200);
+        HALL_MILESTONE_COINS = b.comment("每个里程碑额外给多少金币").defineInRange("milestoneCoins", 8, 0, 100);
 
         b.comment("1v1 决斗场：单挑，死亡重置难度").push("hub.duel");
         DUEL_BASE_GEN = b.comment("难度 1 时僵尸的代际").defineInRange("baseGen", 3, 1, 200);
         DUEL_LEVEL_CAP = b.comment("难度上限").defineInRange("levelCap", 20, 1, 100);
-        DUEL_TIER_STEP = b.comment("每多少级装备档 +1").defineInRange("tierStep", 3, 1, 10);
+        DUEL_TIER_STEP = b.comment("每多少级装备档 +1（1 档皮革、2 锁链、3 铁、4 钻石、5 下界合金）")
+                .defineInRange("tierStep", 3, 1, 10);
+        DUEL_GEN_PER_LEVEL = b.comment("决斗每升一级，对手代际加多少（主挑战玩法，默认比训练场陡）")
+                .defineInRange("genPerLevel", 2, 0, 10);
         DUEL_COINS_BASE = b.comment("单挑胜利基础金币").defineInRange("coinsBase", 10, 0, 200);
         DUEL_COINS_PER_LEVEL = b.comment("每级额外金币").defineInRange("coinsPerLevel", 5, 0, 100);
         DUEL_RESET_ON_DEATH = b.comment("玩家死亡后难度归 1").define("resetOnDeath", true);
         DUEL_RADIUS = b.comment("决斗场半径（格）").defineInRange("radius", 14, 8, 32);
+        DUEL_COUNTDOWN = b.comment("对手入场倒计时（tick，20 tick = 1 秒）：给玩家留出摆位与换装时间")
+                .defineInRange("countdown", 60, 0, 400);
+        DUEL_STREAK_BONUS = b.comment("连胜每多一场，胜利金币多加多少比例（0.25 = 每场 +25%）")
+                .defineInRange("streakBonus", 0.25D, 0.0D, 1.0D);
+        DUEL_STREAK_CAP = b.comment("连胜加成的层数上限（4 表示最多 +100%）")
+                .defineInRange("streakCap", 4, 0, 50);
+
+        b.comment("跑酷 / 靶场 / 迷宫：休闲区的产出节奏").push("side");
+        PARK_REWARD = b.comment("跑酷首次登顶的金币").defineInRange("parkReward", 30, 0, 500);
+        PARK_RECORD_BONUS = b.comment("每次刷新个人纪录的金币").defineInRange("parkRecordBonus", 15, 0, 500);
+        RANGE_COMBO_WINDOW = b.comment("靶场连击的有效间隔（tick）：超过这个时间没命中就断连")
+                .defineInRange("rangeComboWindow", 100, 20, 600);
+        RANGE_COMBO_MAX = b.comment("连击最多加多少金币（每次命中固定 1 金币之外再加这么多）")
+                .defineInRange("rangeComboMax", 5, 0, 50);
+        MAZE_COOLDOWN = b.comment("迷宫宝箱每个玩家的刷新间隔（秒）").defineInRange("mazeCooldown", 300, 30, 3600);
+        b.pop();
 
         b.comment("玩家成长：属性与技能（金币购买）").push("perk");
         PERK_PRICE_SCALE = b.comment("全部成长价格的统一倍率（0.6 = 打六折）")
@@ -228,6 +270,19 @@ public final class EHConfig {
         PERK_SLOTS = b.comment("可装配的主动技能数量").defineInRange("slots", 2, 0, 4);
         PERK_COOLDOWN_SCALE = b.comment("技能冷却倍率（小于 1 更快）")
                 .defineInRange("cooldownScale", 1.0D, 0.2D, 5.0D);
+
+        b.comment("枪械联动（软依赖：没装对应模组就整组失效，不报错）").push("compat.gun");
+        GUN_ITEM_ID = b.comment("枪物品 id，默认 Timeless and Classics Zero 的枪")
+                .define("itemId", "tacz:modern_kinetic_gun");
+        GUN_AMMO_ID = b.comment("弹药物品 id，默认 TACZ 的通用弹药")
+                .define("ammoId", "tacz:ammo");
+        GUN_NBT = b.comment("发枪时写进物品 NBT 的键值（key=value，留空就不写）。TACZ 靠 GunId 区分具体枪型")
+                .define("gunNbt", "GunId=tacz:ak47");
+        AMMO_NBT = b.comment("发弹药时写进物品 NBT 的键值（key=value）。TACZ 的弹药是通用物品 + AmmoId")
+                .define("ammoNbt", "AmmoId=tacz:762x39");
+        GUN_AMMO_COUNT = b.comment("/ehhub gun 一次发多少发弹药").defineInRange("ammoCount", 32, 1, 640);
+        GUN_RANGE_BONUS = b.comment("靶场命中一次给多少金币（0 = 只记分不给钱）")
+                .defineInRange("rangeCoins", 1, 0, 20);
 
         SPEC = b.build();
     }
@@ -461,6 +516,10 @@ public final class EHConfig {
         return safe(() -> DUEL_TIER_STEP.get(), 3);
     }
 
+    public static int duelGenPerLevel() {
+        return safe(() -> DUEL_GEN_PER_LEVEL.get(), 2);
+    }
+
     public static int duelCoinsBase() {
         return safe(() -> DUEL_COINS_BASE.get(), 10);
     }
@@ -477,6 +536,46 @@ public final class EHConfig {
         return safe(() -> DUEL_RADIUS.get(), 14);
     }
 
+    public static int duelCountdown() {
+        return safe(() -> DUEL_COUNTDOWN.get(), 60);
+    }
+
+    public static double duelStreakBonus() {
+        return safe(() -> DUEL_STREAK_BONUS.get(), 0.25D);
+    }
+
+    public static int duelStreakCap() {
+        return safe(() -> DUEL_STREAK_CAP.get(), 4);
+    }
+
+    public static int parkReward() {
+        return safe(() -> PARK_REWARD.get(), 30);
+    }
+
+    public static int parkRecordBonus() {
+        return safe(() -> PARK_RECORD_BONUS.get(), 15);
+    }
+
+    public static int rangeComboWindow() {
+        return safe(() -> RANGE_COMBO_WINDOW.get(), 100);
+    }
+
+    public static int rangeComboMax() {
+        return safe(() -> RANGE_COMBO_MAX.get(), 5);
+    }
+
+    public static int mazeCooldown() {
+        return safe(() -> MAZE_COOLDOWN.get(), 300);
+    }
+
+    public static int hallMilestone() {
+        return safe(() -> HALL_MILESTONE.get(), 10);
+    }
+
+    public static int hallMilestoneCoins() {
+        return safe(() -> HALL_MILESTONE_COINS.get(), 8);
+    }
+
     public static double perkPriceScale() {
         return safe(() -> PERK_PRICE_SCALE.get(), 1.0D);
     }
@@ -487,6 +586,34 @@ public final class EHConfig {
 
     public static double perkCooldownScale() {
         return safe(() -> PERK_COOLDOWN_SCALE.get(), 1.0D);
+    }
+
+    // ------------------------------------------------------------------
+    // 枪械联动
+    // ------------------------------------------------------------------
+
+    public static String gunItemId() {
+        return safe(() -> GUN_ITEM_ID.get(), "tacz:modern_kinetic_gun");
+    }
+
+    public static String gunAmmoId() {
+        return safe(() -> GUN_AMMO_ID.get(), "tacz:ammo");
+    }
+
+    public static String gunNbt() {
+        return safe(() -> GUN_NBT.get(), "");
+    }
+
+    public static String ammoNbt() {
+        return safe(() -> AMMO_NBT.get(), "");
+    }
+
+    public static int gunAmmoCount() {
+        return safe(() -> GUN_AMMO_COUNT.get(), 32);
+    }
+
+    public static int gunRangeCoins() {
+        return safe(() -> GUN_RANGE_BONUS.get(), 1);
     }
 
     // ------------------------------------------------------------------

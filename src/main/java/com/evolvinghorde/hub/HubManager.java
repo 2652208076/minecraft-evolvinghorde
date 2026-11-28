@@ -6,8 +6,8 @@ import com.evolvinghorde.algo.Genome;
 import com.evolvinghorde.algo.Rng;
 import com.evolvinghorde.arena.ArenaManager;
 import com.evolvinghorde.entity.EvolvingZombie;
-import com.evolvinghorde.perk.Perks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,13 +21,15 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.List;
 
 /**
- * 村落的两条玩法主线：
+ * 村落的三条玩法主线：
  *
- * 刷怪大厅——固定难度，档位可在线切换。厅内僵尸带 EH_Hall 标记，死亡不写回基因池，
- * 所以打多久难度都不会自己变；要变只来自 /ehhub hall 的档位切换。
+ * 训练场——五个固定站位、不会走动的僵尸，按"难度阶梯"排开。站桩、不追人，
+ * 但玩家靠近仍会挨打；杀掉一只只影响那一站的休整，其余四站照常。
  *
- * 1v1 决斗场——场内同时只允许一只僵尸。每赢一场难度等级 +1，玩家死亡后归 1。
- * 难度等级存在玩家自己的 NBT 里，换人各算各的。
+ * 1v1 决斗场——主挑战。入场有倒计时，赢一场等级 +1，连胜叠金币加成，
+ * 跑出场地判负、连胜清零，玩家死亡难度归 1。
+ *
+ * 跑酷——带检查点的计时挑战：掉下去回最近检查点，计时不停，登顶给金币。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class HubManager {
@@ -38,9 +40,20 @@ public final class HubManager {
 
     private static final String DUEL_LEVEL_KEY = "ehDuelLevel";
     private static final String DUEL_DELAY_KEY = "ehDuelDelay";
+    private static final String DUEL_STREAK_KEY = "ehDuelStreak";
+    private static final String DUEL_READY_KEY = "ehDuelReady";
+    private static final String DUEL_START_KEY = "ehDuelStart";
+
+    /** 连胜里程碑：3 / 5 / 10 连各给一笔额外金币，数值不大，作用是给个节奏感。 */
+    private static final int[] STREAK_MILESTONES = {3, 5, 10};
+    private static final int[] STREAK_MILESTONE_COINS = {20, 40, 80};
 
     private HubManager() {
     }
+
+    // ------------------------------------------------------------------
+    // 主循环
+    // ------------------------------------------------------------------
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
@@ -57,22 +70,54 @@ public final class HubManager {
         }
         tickHall(level, hub);
         tickDuel(level, hub);
+        tickParkour(level, hub);
     }
+
+    // ------------------------------------------------------------------
+    // 训练场（原刷怪大厅）
+    // ------------------------------------------------------------------
+
+    private static final String HALL_STATION_KEY = "ehHallStation";
+    private static final String HALL_KILLS_KEY = "ehHallKills";
+    private static final int[] HALL_STATIONS = {-8, -4, 0, 4, 8};
+    private static final String[] STATION_NAMES = {"I", "II", "III", "IV", "V"};
 
     private static void tickHall(ServerLevel level, HubData hub) {
         BlockPos c = hub.origin().offset(HubZones.HALL_CX, 0, 0);
         AABB box = new AABB(c).inflate(HubZones.HALL_HALF + 2, 24, HubZones.HALL_HALF + 2);
         List<EvolvingZombie> alive = level.getEntitiesOfClass(EvolvingZombie.class, box,
                 e -> e.isAlive() && e.getPersistentData().getBoolean(TAG_HALL));
-        if (alive.size() >= EHConfig.hallMaxAlive()) {
-            return;
+        // 站桩陪练对靠近的玩家反击（AI 已关，不会自己追）
+        if (level.getGameTime() % 20L == 0L) {
+            for (EvolvingZombie z : alive) {
+                net.minecraft.world.entity.player.Player near = z.level().getNearestPlayer(z, 2.5D);
+                if (near instanceof ServerPlayer sp) {
+                    z.doHurtTarget(sp);
+                }
+            }
         }
         if (level.getGameTime() % Math.max(1, EHConfig.hallSpawnInterval()) != 0) {
             return;
         }
-        double dx = (level.random.nextDouble() * 2 - 1) * (HubZones.HALL_HALF - 4);
-        double dz = (level.random.nextDouble() * 2 - 1) * (HubZones.HALL_HALF - 4);
-        spawn(level, c.getX() + dx, hub.origin().getY() + 1, c.getZ() + dz, hub.hallGeneration(), TAG_HALL);
+        for (int i = 0; i < HALL_STATIONS.length; i++) {
+            final int station = i;
+            boolean present = alive.stream().anyMatch(
+                    z -> z.getPersistentData().getInt(HALL_STATION_KEY) == station);
+            if (present || !hub.stationReady(station, level.getGameTime())) {
+                continue;
+            }
+            int gen = hub.hallGeneration() + station * EHConfig.hallGenStep() / 2;
+            EvolvingZombie z = spawn(level, c.getX() + 6, hub.origin().getY() + 1,
+                    c.getZ() + HALL_STATIONS[station], gen, TAG_HALL);
+            if (z != null) {
+                z.getPersistentData().putInt(HALL_STATION_KEY, station);
+                z.setNoAi(true);
+                z.setPersistenceRequired();
+                // 名牌直接写"训练桩 III · G11"：站桩不看 HUD，看头顶就知道自己在打哪一档。
+                z.setLabelOverride("训练桩 " + STATION_NAMES[station] + " · G" + gen);
+            }
+            return;
+        }
     }
 
     /** 切换档位：把厅内旧僵尸清掉，按新档重刷。 */
@@ -84,6 +129,8 @@ public final class HubManager {
             z.discard();
         }
         hub.setTier(tier);
+        java.util.Arrays.fill(hub.stationNext, 0L);
+        hub.delayHallSpawn(0L);
     }
 
     // ------------------------------------------------------------------
@@ -100,12 +147,22 @@ public final class HubManager {
                 break;
             }
         }
-        if (player == null) {
-            return;
-        }
         AABB box = new AABB(c).inflate(r + 2, 24, r + 2);
         List<EvolvingZombie> duel = level.getEntitiesOfClass(EvolvingZombie.class, box,
                 e -> e.isAlive() && e.getPersistentData().getBoolean(TAG_DUEL));
+
+        // 场上还有人但玩家跑出去了：判负，本场作废，连胜清零。
+        if (player == null) {
+            if (!duel.isEmpty()) {
+                ServerPlayer nearby = nearestPlayer(level, c, r + 10);
+                clearDuel(level, hub);
+                if (nearby != null) {
+                    resetStreak(nearby);
+                    nearby.displayClientMessage(Component.literal("离开决斗场地，本场作废，连胜清零"), true);
+                }
+            }
+            return;
+        }
         if (!duel.isEmpty()) {
             return;
         }
@@ -114,14 +171,37 @@ public final class HubManager {
             player.getPersistentData().putInt(DUEL_DELAY_KEY, delay - 1);
             return;
         }
+        long now = level.getGameTime();
+        long ready = player.getPersistentData().getLong(DUEL_READY_KEY);
+        if (ready == 0L) {
+            ready = now + EHConfig.duelCountdown();
+            player.getPersistentData().putLong(DUEL_READY_KEY, ready);
+            if (EHConfig.duelCountdown() > 0) {
+                player.displayClientMessage(Component.literal("对手将在 "
+                        + (EHConfig.duelCountdown() / 20) + " 秒后入场，摆好位置"), true);
+            }
+        }
+        if (now < ready) {
+            if (now % 20L == 0L) {
+                player.displayClientMessage(Component.literal("入场倒计时 "
+                        + Math.max(1, (ready - now + 19) / 20) + " 秒"), true);
+            }
+            return;
+        }
+        player.getPersistentData().putLong(DUEL_READY_KEY, 0L);
+        player.getPersistentData().putLong(DUEL_START_KEY, now);
         int lv = duelLevel(player);
-        int gen = EHConfig.duelBaseGen() + lv;
+        int gen = EHConfig.duelBaseGen() + (lv - 1) * EHConfig.duelGenPerLevel();
         double angle = Math.atan2(player.getZ() - c.getZ(), player.getX() - c.getX());
         double sx = c.getX() - Math.cos(angle) * (r - 5);
         double sz = c.getZ() - Math.sin(angle) * (r - 5);
         EvolvingZombie z = spawn(level, sx, hub.origin().getY() + 1, sz, gen, TAG_DUEL);
         if (z != null) {
-            player.displayClientMessage(Component.literal("第 " + lv + " 级对手入场"), true);
+            // 装备档位按"等级 / tierStep"发：1~3 级皮革，4~6 锁链，7~9 铁，10 级往上钻石，13 级起下界合金。
+            int tier = 1 + (lv - 1) / Math.max(1, EHConfig.duelTierStep());
+            z.forceGearTier(tier);
+            player.displayClientMessage(Component.literal("第 " + lv + " 级对手入场（代际 " + gen
+                    + "，装备档 " + Math.min(5, tier) + "）"), true);
         }
     }
 
@@ -132,6 +212,97 @@ public final class HubManager {
 
     public static void setDuelLevel(ServerPlayer player, int level) {
         player.getPersistentData().putInt(DUEL_LEVEL_KEY, Math.max(1, Math.min(EHConfig.duelLevelCap(), level)));
+    }
+
+    public static int duelStreak(ServerPlayer player) {
+        return Math.max(0, player.getPersistentData().getInt(DUEL_STREAK_KEY));
+    }
+
+    private static void resetStreak(ServerPlayer player) {
+        player.getPersistentData().putInt(DUEL_STREAK_KEY, 0);
+    }
+
+    private static ServerPlayer nearestPlayer(ServerLevel level, BlockPos c, double radius) {
+        ServerPlayer best = null;
+        double bestD = Double.MAX_VALUE;
+        for (ServerPlayer p : level.players()) {
+            double d = p.distanceToSqr(c.getX(), c.getY(), c.getZ());
+            if (d <= radius * radius && d < bestD) {
+                bestD = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------
+    // 跑酷：检查点 + 登顶奖励
+    // ------------------------------------------------------------------
+
+    private static final String PARK_START_KEY = "ehParkStart";
+    private static final String PARK_BEST_KEY = "ehParkBest";
+    private static final String PARK_CP_Y_KEY = "ehParkCpY";
+    private static final String PARK_CP_X_KEY = "ehParkCpX";
+    private static final String PARK_CP_Z_KEY = "ehParkCpZ";
+    private static final String PARK_CP_FEET_KEY = "ehParkCpFeet";
+
+    private static void tickParkour(ServerLevel level, HubData hub) {
+        for (ServerPlayer p : level.players()) {
+            boolean inPark = HubZones.inPark(p.getX(), p.getZ());
+            CompoundTag data = p.getPersistentData();
+            long start = data.getLong(PARK_START_KEY);
+            if (!inPark) {
+                if (start != 0L) {
+                    data.putLong(PARK_START_KEY, 0L);
+                    data.putInt(PARK_CP_Y_KEY, 0);
+                    p.displayClientMessage(Component.literal("离开跑酷塔，计时取消"), true);
+                }
+                continue;
+            }
+            int relY = (int) (p.getY() - hub.origin().getY());
+            if (start == 0L) {
+                if (relY <= 3) {
+                    data.putLong(PARK_START_KEY, level.getGameTime());
+                    data.putInt(PARK_CP_Y_KEY, 0);
+                }
+                continue;
+            }
+            int cpY = data.getInt(PARK_CP_Y_KEY);
+            // 每爬高 4 格记一次检查点：掉下去只回到这里，计时照走（罚的是时间，不是命）。
+            if (relY >= cpY + 4) {
+                data.putInt(PARK_CP_Y_KEY, relY);
+                data.putDouble(PARK_CP_X_KEY, p.getX());
+                data.putDouble(PARK_CP_Z_KEY, p.getZ());
+                data.putDouble(PARK_CP_FEET_KEY, p.getY());
+            } else if (cpY >= 4 && relY < cpY - 3) {
+                p.teleportTo(level, data.getDouble(PARK_CP_X_KEY), data.getDouble(PARK_CP_FEET_KEY),
+                        data.getDouble(PARK_CP_Z_KEY), p.getYRot(), p.getXRot());
+                p.displayClientMessage(Component.literal("回到检查点（计时继续）"), true);
+                continue;
+            }
+            if (relY < 12) {
+                continue;
+            }
+            int secs = (int) ((level.getGameTime() - start) / 20L);
+            data.putLong(PARK_START_KEY, 0L);
+            data.putInt(PARK_CP_Y_KEY, 0);
+            int best = data.getInt(PARK_BEST_KEY);
+            int reward = 0;
+            if (best <= 0) {
+                reward = EHConfig.parkReward();
+                data.putInt(PARK_BEST_KEY, secs);
+                p.displayClientMessage(Component.literal("跑酷完成 " + secs + " 秒，首次登顶 +" + reward + " 金币"), true);
+            } else if (secs < best) {
+                reward = EHConfig.parkRecordBonus();
+                data.putInt(PARK_BEST_KEY, secs);
+                p.displayClientMessage(Component.literal("跑酷完成 " + secs + " 秒，新纪录 +" + reward + " 金币"), true);
+            } else {
+                p.displayClientMessage(Component.literal("跑酷完成 " + secs + " 秒（最好 " + best + " 秒）"), true);
+            }
+            if (reward > 0) {
+                ArenaManager.credit(p, reward, false);
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -155,6 +326,8 @@ public final class HubManager {
             }
             clearDuel(level, hub);
             setDuelLevel(player, 1);
+            resetStreak(player);
+            player.getPersistentData().putLong(DUEL_READY_KEY, 0L);
             player.getPersistentData().putInt(DUEL_DELAY_KEY, 40);
             return;
         }
@@ -178,20 +351,63 @@ public final class HubManager {
             return;
         }
         if (isHall) {
-            int coins = (int) Math.round(EHConfig.hallCoins() * Perks.incomeMultiplier(killer));
-            if (coins > 0) {
-                ArenaManager.credit(killer, coins, false);
-            }
+            onHallKill(killer, zombie, hub, level);
             return;
         }
+        onDuelWin(killer, level);
+    }
+
+    private static void onHallKill(ServerPlayer killer, EvolvingZombie zombie, HubData hub, ServerLevel level) {
+        int station = Math.max(0, Math.min(HALL_STATIONS.length - 1,
+                zombie.getPersistentData().getInt(HALL_STATION_KEY)));
+        // 只让这一站进休整期，别的站继续开着。
+        hub.delayStation(station, level.getGameTime() + EHConfig.hallRespawnDelay());
+        int coins = (int) Math.round(EHConfig.hallCoins() * com.evolvinghorde.perk.Perks.incomeMultiplier(killer));
+        if (coins > 0) {
+            ArenaManager.credit(killer, coins, false);
+        }
+        // 同一站的累计击杀到里程碑就发一笔额外金币：让"刷桩"有个短周期目标。
+        String key = HALL_KILLS_KEY + station;
+        int kills = killer.getPersistentData().getInt(key) + 1;
+        killer.getPersistentData().putInt(key, kills);
+        int milestone = Math.max(1, EHConfig.hallMilestone());
+        if (kills % milestone == 0) {
+            int bonus = EHConfig.hallMilestoneCoins();
+            if (bonus > 0) {
+                ArenaManager.credit(killer, bonus, false);
+            }
+            killer.displayClientMessage(Component.literal("训练桩 " + STATION_NAMES[station] + " 累计 "
+                    + kills + " 杀，+" + bonus + " 金币"), true);
+        }
+    }
+
+    private static void onDuelWin(ServerPlayer killer, ServerLevel level) {
         int lv = duelLevel(killer);
+        int streak = duelStreak(killer) + 1;
+        killer.getPersistentData().putInt(DUEL_STREAK_KEY, streak);
+        double bonusMul = 1.0D + Math.min(streak - 1, EHConfig.duelStreakCap()) * EHConfig.duelStreakBonus();
         int coins = (int) Math.round((EHConfig.duelCoinsBase() + lv * EHConfig.duelCoinsPerLevel())
-                * Perks.incomeMultiplier(killer));
+                * bonusMul * com.evolvinghorde.perk.Perks.incomeMultiplier(killer));
         ArenaManager.credit(killer, coins, false);
+
+        long start = killer.getPersistentData().getLong(DUEL_START_KEY);
+        killer.getPersistentData().putLong(DUEL_START_KEY, 0L);
+        String used = start > 0 ? "，用时 " + ((level.getGameTime() - start) / 20) + " 秒" : "";
+        int extra = 0;
+        for (int i = 0; i < STREAK_MILESTONES.length; i++) {
+            if (streak == STREAK_MILESTONES[i]) {
+                extra = STREAK_MILESTONE_COINS[i];
+                break;
+            }
+        }
+        if (extra > 0) {
+            ArenaManager.credit(killer, extra, false);
+        }
         setDuelLevel(killer, lv + 1);
         killer.getPersistentData().putInt(DUEL_DELAY_KEY, 60);
-        killer.displayClientMessage(Component.literal("击败第 " + lv + " 级对手，进入第 "
-                + Math.min(lv + 1, EHConfig.duelLevelCap()) + " 级"), true);
+        killer.displayClientMessage(Component.literal("击败第 " + lv + " 级对手" + used + "，+" + coins
+                + " 金币（" + streak + " 连胜" + (extra > 0 ? "，里程碑 +" + extra : "") + "）→ 下一级 "
+                + Math.min(lv + 1, EHConfig.duelLevelCap())), true);
     }
 
     private static ServerPlayer findPlayer(ServerLevel level, HubData hub, boolean duel) {
@@ -218,7 +434,13 @@ public final class HubManager {
     /** 玩家每次进村都能重新对上号：难度等级归位到合法范围。 */
     public static void onPlayerJoin(ServerPlayer player) {
         setDuelLevel(player, duelLevel(player));
+        player.getPersistentData().putLong(DUEL_READY_KEY, 0L);
+        player.getPersistentData().putLong(DUEL_START_KEY, 0L);
     }
+
+    // ------------------------------------------------------------------
+    // 生成
+    // ------------------------------------------------------------------
 
     private static EvolvingZombie spawn(ServerLevel level, double x, double y, double z, int generation, String tag) {
         EvolvingZombie zombie = EvolvingHorde.EVOLVING_ZOMBIE.get().create(level);

@@ -1,10 +1,41 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "1.2.0",
+  "versionId": "1.5.0",
   "name": "决斗场",
-  "summary": "进化尸群 · 村落整合包：超平坦世界里长出一座竞技村落，主厅、刷怪厅、1v1 决斗场、跑酷、迷宫、靶场都在里面。",
-  "files": [],
+  "summary": "进化尸群 · 村落整合包：超平坦世界里长出一座竞技村落。内置 TaCZ 枪械、Oculus + Embeddium 光影前置与 Complementary Reimagined 光影；决斗场连胜/倒计时、跑酷检查点、迷宫随机宝箱、靶场连击。",
+  "files": [
+    {
+      "path": "mods/tacz-forge-1.20.1-1.2.0-hotfix.jar",
+      "hashes": {
+        "sha1": "32af2ec6ca6d30678e29fa8e632c35123a2971ac",
+        "sha512": "293708e01cc997834f6ab1ae62b1e67c11aecbd834d5fd81f08a647dc550f5dbe460ce5c1a85b68781d733d16ce3422996514fcf3acd722e7cf73e9cabb81937"
+      },
+      "env": { "client": "required", "server": "required" },
+      "downloads": [ "https://cdn.modrinth.com/data/SzzJttH8/versions/4yAbMXbz/tacz-forge-1.20.1-1.2.0-hotfix.jar" ],
+      "fileSize": 68740249
+    },
+    {
+      "path": "mods/oculus-mc1.20.1-1.8.0.jar",
+      "hashes": {
+        "sha1": "984f774e71790deaec674c7587bd24e0711871b2",
+        "sha512": "1bb4ac77400d6684347988ed298a692c2cb15cf7923693607eb8739b171a20fef7412259e9e157111d9ce21779badab386029956f7d2283a9e611722a373e9d5"
+      },
+      "env": { "client": "required", "server": "unsupported" },
+      "downloads": [ "https://cdn.modrinth.com/data/GchcoXML/versions/iQ1SwGc3/oculus-mc1.20.1-1.8.0.jar" ],
+      "fileSize": 2851119
+    },
+    {
+      "path": "mods/embeddium-0.3.31+mc1.20.1.jar",
+      "hashes": {
+        "sha1": "bb2fa8f3e493af16af9160d049f96c614a1faf2f",
+        "sha512": "ffbf2da4685260a4d5c14c621708bd20722563f084f042d3dfb0a7b87f048e39299648c854a93939129da0d23a15a91ec628560d601e76074b08e275f6e132e9"
+      },
+      "env": { "client": "required", "server": "optional" },
+      "downloads": [ "https://cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1/embeddium-0.3.31%2Bmc1.20.1.jar" ],
+      "fileSize": 1320675
+    }
+  ],
   "dependencies": {
     "minecraft": "1.20.1",
     "forge": "47.3.0"
