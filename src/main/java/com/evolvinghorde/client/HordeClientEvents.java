@@ -5,13 +5,14 @@ import com.evolvinghorde.EvolvingHorde;
 import com.evolvinghorde.network.ArenaStatePacket;
 import com.evolvinghorde.network.HordeNet;
 import com.evolvinghorde.network.InfoQueryPacket;
+import com.evolvinghorde.network.SkillPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** 客户端 tick：按键切换 HUD + 周期性发查询包。 */
+/** 客户端 tick：按键切换 HUD、开商店、放技能 + 周期性发查询包。 */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, value = Dist.CLIENT)
 public final class HordeClientEvents {
 
@@ -34,6 +35,12 @@ public final class HordeClientEvents {
         }
         while (ClientSetup.SHOP_KEY.consumeClick()) {
             openShop(mc);
+        }
+        while (ClientSetup.SKILL1_KEY.consumeClick()) {
+            HordeNet.CHANNEL.sendToServer(new SkillPacket(1));
+        }
+        while (ClientSetup.SKILL2_KEY.consumeClick()) {
+            HordeNet.CHANNEL.sendToServer(new SkillPacket(2));
         }
         HordeHud.tickQuery(mc);
     }

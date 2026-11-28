@@ -12,7 +12,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * 客户端注册：实体渲染器、HUD overlay、按键。
+ * 客户端注册：实体渲染器、HUD overlay、HUD / 商店 / 技能按键。
  * 纹理直接复用原版僵尸，避免额外资源包体积。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -32,6 +32,20 @@ public final class ClientSetup {
             GLFW.GLFW_KEY_K,
             "key.categories.evolvinghorde");
 
+    /** 默认 F 键：技能槽 1。 */
+    public static final KeyMapping SKILL1_KEY = new KeyMapping(
+            "key.evolvinghorde.skill1",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_F,
+            "key.categories.evolvinghorde");
+
+    /** 默认 G 键：技能槽 2。 */
+    public static final KeyMapping SKILL2_KEY = new KeyMapping(
+            "key.evolvinghorde.skill2",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_G,
+            "key.categories.evolvinghorde");
+
     private ClientSetup() {
     }
 
@@ -44,6 +58,8 @@ public final class ClientSetup {
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(HUD_KEY);
         event.register(SHOP_KEY);
+        event.register(SKILL1_KEY);
+        event.register(SKILL2_KEY);
     }
 
     @SubscribeEvent

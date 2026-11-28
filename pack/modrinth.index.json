@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "1.1.1",
+  "versionId": "1.2.0",
   "name": "决斗场",
-  "summary": "进化尸群 · 决斗场整合包：一座自动刷波的圆形竞技场，杀僵尸掉金币，按 K 买装备。",
+  "summary": "进化尸群 · 村落整合包：超平坦世界里长出一座竞技村落，主厅、刷怪厅、1v1 决斗场、跑酷、迷宫、靶场都在里面。",
   "files": [],
   "dependencies": {
     "minecraft": "1.20.1",
