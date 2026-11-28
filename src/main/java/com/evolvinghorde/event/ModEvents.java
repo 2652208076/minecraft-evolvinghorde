@@ -2,13 +2,18 @@ package com.evolvinghorde.event;
 
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
+import com.evolvinghorde.algo.Capability;
 import com.evolvinghorde.algo.GenePool;
 import com.evolvinghorde.algo.Trait;
+import com.evolvinghorde.arena.ArenaBuilder;
+import com.evolvinghorde.arena.ArenaData;
+import com.evolvinghorde.arena.ArenaManager;
 import com.evolvinghorde.data.GenePoolData;
 import com.evolvinghorde.entity.EvolvingZombie;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -28,7 +33,7 @@ import java.util.List;
  * <pre>
  * 1. 原版僵尸生成时按概率替换成进化僵尸（也可用 config 关掉）
  * 2. /evolvinghorde stats | top | spawn | reset 查看与干预进化
- * 3. 世界启动日志打印当前进化进度
+ * 3. 决斗场 /evolvinghorde arena build | start | stop
  * </pre>
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID)
@@ -46,7 +51,7 @@ public final class ModEvents {
         if (entity instanceof EvolvingZombie || !(entity instanceof Zombie)) {
             return;
         }
-        // 只替换普通僵尸；尸壳/溺尸/僵尸猪灵保持原样
+        // 只替换普通僵尸；尸壳/漺尸/僵尸猪灵保持原样
         if (entity.getType() != EntityType.ZOMBIE) {
             return;
         }
@@ -85,18 +90,54 @@ public final class ModEvents {
                 .then(Commands.literal("top")
                         .executes(ctx -> showTop(ctx.getSource(), 5))
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 20))
-                                .executes(ctx -> showTop(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count")))))
+                                .executes(ctx -> showTop(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count"))))) 
                 .then(Commands.literal("spawn")
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 32))
                                 .executes(ctx -> spawnZombies(ctx.getSource(),
-                                        IntegerArgumentType.getInteger(ctx, "count")))))
+                                        IntegerArgumentType.getInteger(ctx, "count"))))) 
                 .then(Commands.literal("reset").executes(ctx -> {
                     GenePoolData data = GenePoolData.get(ctx.getSource().getLevel());
                     data.pool().clear();
                     data.setDirty();
                     ctx.getSource().sendSuccess(() -> Component.literal("基因池已清空，进化从第 0 代重新开始"), true);
                     return 1;
-                })));
+                }))
+                .then(Commands.literal("arena")
+                        .then(Commands.literal("build").executes(ModEvents::arenaBuild))
+                        .then(Commands.literal("start").executes(ctx -> {
+                            ArenaManager.start(ctx.getSource().getLevel());
+                            ctx.getSource().sendSuccess(() -> Component.literal("决斗场开波"), true);
+                            return 1;
+                        }))
+                        .then(Commands.literal("stop").executes(ctx -> {
+                            ArenaManager.stop(ctx.getSource().getLevel());
+                            ctx.getSource().sendSuccess(() -> Component.literal("决斗场暂停"), true);
+                            return 1;
+                        }))));
+    }
+
+    private static int arenaBuild(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        ServerLevel level = source.getLevel();
+        BlockPos center = BlockPos.containing(source.getPosition()).above();
+        ArenaBuilder.build(level, center);
+        ArenaData data = ArenaData.get(level);
+        data.cx = center.getX();
+        data.cy = center.getY();
+        data.cz = center.getZ();
+        data.built = true;
+        data.active = false;
+        data.wave = 0;
+        data.gapTicks = 0;
+        data.pending = 0;
+        data.setDirty();
+        ArenaManager.initScoreboard(source.getServer());
+        if (source.getPlayer() != null) {
+            source.getPlayer().teleportTo(center.getX() + 0.5D, center.getY() + 1, center.getZ() + 0.5D);
+            ArenaManager.sendState(source.getPlayer());
+        }
+        source.sendSuccess(() -> Component.literal("决斗场已建成（半径 15，四向有门洞）。站进场地用 /evolvinghorde arena start 开波，按 K 打开商店。"), true);
+        return 1;
     }
 
     private static int showStats(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx) {
@@ -115,6 +156,21 @@ public final class ModEvents {
         sb.append(String.format("评估次数 %d  抽生次数 %d%n", pool.evaluations(), pool.spawnCount()));
 
         GenePool.Entry best = pool.best();
+        if (pool.size() > 0) {
+            int g = pool.generation();
+            StringBuilder caps = new StringBuilder("能力解锁比例：");
+            for (Capability capability : Capability.ALL) {
+                int unlocked = 0;
+                for (GenePool.Entry e : pool.entries()) {
+                    if (e.genome.expresses(capability, g)) {
+                        unlocked++;
+                    }
+                }
+                caps.append(capability.label).append(' ')
+                        .append(unlocked).append('/').append(pool.size()).append("  ");
+            }
+            sb.append(caps).append('\n');
+        }
         if (best != null) {
             sb.append("最优个体性状：\n");
             for (Trait trait : Trait.ALL) {
@@ -122,6 +178,7 @@ public final class ModEvents {
             }
             sb.append(String.format("  %-16s %.3f  %-16s %.3f%n",
                     "学习率", best.genome.learningRate(), "决策温度", best.genome.temperature()));
+            sb.append("  能力：").append(best.genome.capabilitySummary()).append('\n');
         }
         source.sendSuccess(() -> Component.literal(sb.toString()), false);
         return 1;
@@ -138,13 +195,14 @@ public final class ModEvents {
         }
         for (int i = 0; i < Math.min(count, entries.size()); i++) {
             GenePool.Entry e = entries.get(i);
-            sb.append(String.format("#%d  fit=%.2f  第%d代  HP %.1f  DMG %.1f  SPD %.3f  ARM %.1f  KILL %d%n",
+            sb.append(String.format("#%d  fit=%.2f  第%d代  HP %.1f  DMG %.1f  SPD %.3f  ARM %.1f  KILL %d  [%s]%n",
                     i + 1, e.fitness, e.bornGeneration,
                     e.genome.traitValue(Trait.MAX_HEALTH),
                     e.genome.traitValue(Trait.ATTACK_DAMAGE),
                     e.genome.traitValue(Trait.MOVE_SPEED),
                     e.genome.traitValue(Trait.ARMOR),
-                    e.kills));
+                    e.kills,
+                    e.genome.capabilitySummary()));
         }
         source.sendSuccess(() -> Component.literal(sb.toString()), false);
         return entries.size();

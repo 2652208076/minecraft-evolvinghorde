@@ -24,6 +24,20 @@ public final class EHConfig {
     public static final ForgeConfigSpec.BooleanValue SHOW_TAG;
     /** 一次死亡写回基因池时的适应度加成（调试用，正常留 0）。 */
     public static final ForgeConfigSpec.DoubleValue FITNESS_BIAS;
+    /** 能力总开关：关了之后所有个体都不会爬梯子/开门/挖方块/日行/装备。 */
+    public static final ForgeConfigSpec.BooleanValue ENABLE_CAPABILITIES;
+    /** 代数斜坡：ramp(g) = 1 + g / 该值。越大，能力解锁越慢。 */
+    public static final ForgeConfigSpec.DoubleValue CAPABILITY_RAMP;
+    /** 装备掉落概率。 */
+    public static final ForgeConfigSpec.DoubleValue GEAR_DROP_CHANCE;
+    /** 进游戏时是否默认显示进化尸群 HUD（游戏内可按 I 键切换）。 */
+    public static final ForgeConfigSpec.BooleanValue SHOW_HUD;
+    /** HUD 准星拾取距离（格），矄得越远看得越远。 */
+    public static final ForgeConfigSpec.DoubleValue HUD_RANGE;
+    /** 决斗场：每杀一只僵尸给多少金币（另有波次加成）。 */
+    public static final ForgeConfigSpec.IntValue ARENA_COINS_PER_KILL;
+    /** 决斗场：清完一波后到下一波的间隔（tick）。 */
+    public static final ForgeConfigSpec.IntValue ARENA_WAVE_GAP;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -42,8 +56,28 @@ public final class EHConfig {
         FITNESS_BIAS = b.comment("写回基因池时的适应度补偿").defineInRange("fitnessBias", 0.0D, -100.0D, 100.0D);
         b.pop();
 
+        b.comment("能力（爬梯子 / 开门 / 挖方块 / 日行 / 穿装备）").push("capabilities");
+        ENABLE_CAPABILITIES = b.comment("总开关：关掉后全物种都退化成只会肉搏的普通僵尸")
+                .define("enableCapabilities", true);
+        CAPABILITY_RAMP = b.comment("代数斜坡：默认第 28 代时，能力基因 0.5 的个体开始兑现；调大解锁更慢")
+                .defineInRange("capabilityRamp", 28.0D, 4.0D, 300.0D);
+        GEAR_DROP_CHANCE = b.comment("装备掉落概率（0 表示打死也不掉）")
+                .defineInRange("gearDropChance", 0.4D, 0.0D, 1.0D);
+        b.pop();
+
         b.comment("显示").push("display");
         SHOW_TAG = b.comment("显示『第N代 / 适应度』名牌").define("showTag", true);
+        SHOW_HUD = b.comment("进游戏时默认开启进化 HUD（左上角世界概览 + 矄到僵尸时的个体卡），游戏内按 I 切换")
+                .define("showHud", true);
+        HUD_RANGE = b.comment("HUD 准星拾取距离（格）：决定离多远还能看到个体卡")
+                .defineInRange("hudRange", 24.0D, 4.0D, 96.0D);
+        b.pop();
+
+        b.comment("决斗场（/evolvinghorde arena build 建场，arena start 开波）").push("arena");
+        ARENA_COINS_PER_KILL = b.comment("击杀一只进化僵尸的基础金币，实际还要加上当前波次")
+                .defineInRange("coinsPerKill", 3, 0, 100);
+        ARENA_WAVE_GAP = b.comment("清完一波后的休整时间（tick，20 tick = 1 秒）")
+                .defineInRange("waveGap", 600, 40, 6000);
         b.pop();
 
         SPEC = b.build();
@@ -106,6 +140,62 @@ public final class EHConfig {
             return FITNESS_BIAS.get();
         } catch (IllegalStateException e) {
             return 0.0D;
+        }
+    }
+
+    public static boolean capabilitiesEnabled() {
+        try {
+            return ENABLE_CAPABILITIES.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
+
+    public static double capabilityRamp() {
+        try {
+            return CAPABILITY_RAMP.get();
+        } catch (IllegalStateException e) {
+            return 28.0D;
+        }
+    }
+
+    public static float gearDropChance() {
+        try {
+            return GEAR_DROP_CHANCE.get().floatValue();
+        } catch (IllegalStateException e) {
+            return 0.4F;
+        }
+    }
+
+    public static boolean showHud() {
+        try {
+            return SHOW_HUD.get();
+        } catch (IllegalStateException e) {
+            return true;
+        }
+    }
+
+    public static double hudRange() {
+        try {
+            return HUD_RANGE.get();
+        } catch (IllegalStateException e) {
+            return 24.0D;
+        }
+    }
+
+    public static int arenaCoinsPerKill() {
+        try {
+            return ARENA_COINS_PER_KILL.get();
+        } catch (IllegalStateException e) {
+            return 3;
+        }
+    }
+
+    public static int arenaWaveGap() {
+        try {
+            return ARENA_WAVE_GAP.get();
+        } catch (IllegalStateException e) {
+            return 600;
         }
     }
 }

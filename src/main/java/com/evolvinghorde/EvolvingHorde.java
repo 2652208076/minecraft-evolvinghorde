@@ -1,6 +1,7 @@
 package com.evolvinghorde;
 
 import com.evolvinghorde.entity.EvolvingZombie;
+import com.evolvinghorde.network.HordeNet;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -39,6 +40,7 @@ public final class EvolvingHorde {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ENTITY_TYPES.register(modBus);
         modBus.addListener(this::onAttributeCreation);
+        HordeNet.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, EHConfig.SPEC);
         LOGGER.info("Evolving Horde loaded: zombies now carry genomes.");
     }
