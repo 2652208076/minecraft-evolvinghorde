@@ -4,7 +4,7 @@ license="All-Rights-Reserved (see LICENSE)"
 
 [[mods]]
 modId="evolvinghorde"
-version="0.4.0"
+version="${file.jarVersion}"
 displayName="Evolving Horde 进化尸群"
 authors="ZhangLiang"
 description='''
