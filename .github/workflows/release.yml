@@ -1,0 +1,81 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # 平时的提交不触发；只有提交信息里带 [release] 才真正构建发版
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[release]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Read version
+        id: v
+        run: |
+          VERSION=$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          MODID=$(grep -E '^mod_id=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "modid=$MODID" >> "$GITHUB_OUTPUT"
+          echo "mod=$MODID-$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build (ForgeGradle)
+        run: gradle build --no-daemon --console=plain --stacktrace
+
+      - name: Show artifacts
+        run: ls -l build/libs
+
+      - name: Pack sources
+        run: |
+          zip -r "EvolvingHorde-${{ steps.v.outputs.version }}-source.zip" \
+            src gradle simulation versions build.gradle settings.gradle gradle.properties README.md LICENSE
+
+      - name: Write release notes
+        run: |
+          cat > notes.md <<'EOF'
+          **Evolving Horde ${{ steps.v.outputs.version }}** · Minecraft 1.20.1 · Forge 47.x · JDK 17
+
+          完整变更记录见 [versions/README.md](https://github.com/${{ github.repository }}/blob/main/versions/README.md)。
+
+          **安装**：把 `${{ steps.v.outputs.mod }}-${{ steps.v.outputs.version }}.jar` 放进 `mods/` 即可。整合包请用仓库附带或 Release 里的 `dǒu` 包。
+
+          **内容**：外层遗传算法演化身体与本能，内层每条命用策略梯度自我强化，死亡才写回世界基因池；0.2.0 起叠加“基因 × 代数斜坡”的能力层（攀爬/开门/挖掘/日行/装备），0.3.0 加进化 HUD，0.4.0 加决斗场（金币、商店、钱包、计分板）。
+          EOF
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.v.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG exists, uploading assets"
+            gh release upload "$TAG" build/libs/*.jar "EvolvingHorde-${{ steps.v.outputs.version }}-source.zip" --clobber
+          else
+            gh release create "$TAG" \
+              build/libs/*.jar \
+              "EvolvingHorde-${{ steps.v.outputs.version }}-source.zip" \
+              --title "Evolving Horde ${{ steps.v.outputs.version }}" \
+              --notes-file notes.md
+          fi
