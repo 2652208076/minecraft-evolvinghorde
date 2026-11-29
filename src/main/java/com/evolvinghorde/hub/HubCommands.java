@@ -2,6 +2,7 @@ package com.evolvinghorde.hub;
 
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
+import com.evolvinghorde.GameplayMode;
 import com.evolvinghorde.arena.ArenaData;
 import com.evolvinghorde.perk.Perks;
 import com.mojang.brigadier.CommandDispatcher;
@@ -18,7 +19,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 村落命令：/ehhub build | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
+ * 村落命令：/ehhub build | mode | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
  *
  * 单独一个根命令名，不去挤 /evolvinghorde：老命令的行为一点没动，
  * 装了这个模组但不开村落的人不会看到新东西。
@@ -55,6 +56,8 @@ public final class HubCommands {
                                                 StringArgumentType.getString(ctx, "skill"))))))
                 .then(Commands.literal("info")
                         .executes(ctx -> info(ctx.getSource())))
+                .then(Commands.literal("mode")
+                        .executes(ctx -> mode(ctx.getSource())))
                 .then(Commands.literal("gun")
                         .requires(src -> src.hasPermission(2))
                         .executes(ctx -> gun(ctx.getSource()))));
@@ -73,6 +76,9 @@ public final class HubCommands {
         HubBuilder.build(level, origin);
         hub.markBuilt(origin);
         level.setDefaultSpawnPos(origin.offset(0, 1, -44), 0.0F);
+        if (player != null) {
+            com.evolvinghorde.arena.ArenaManager.sendState(player);
+        }
         source.sendSuccess(() -> Component.literal("村落已铺好：原点 " + origin.toShortString()
                 + "，范围内高出地面 " + cleared + " 格的地形已清空，出生点移到村门内侧"), true);
         return 1;
@@ -137,6 +143,11 @@ public final class HubCommands {
             return 0;
         }
         return com.evolvinghorde.compat.GunCompat.giveKit(player) ? 1 : 0;
+    }
+
+    private static int mode(CommandSourceStack source) {
+        source.sendSuccess(() -> Component.literal("玩法模式：" + GameplayMode.describe(source.getLevel())), false);
+        return 1;
     }
 
     private static int info(CommandSourceStack source) {

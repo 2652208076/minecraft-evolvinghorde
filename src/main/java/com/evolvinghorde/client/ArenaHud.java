@@ -28,7 +28,7 @@ public final class ArenaHud {
     public static void render(ForgeGui gui, GuiGraphics g, float partialTick, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
         ArenaStatePacket s = ArenaClientState.state;
-        if (s == null || mc.options.hideGui || mc.player == null) {
+        if (s == null || !s.built || mc.options.hideGui || mc.player == null) {
             return;
         }
 
@@ -55,9 +55,7 @@ public final class ArenaHud {
 
         y += 11;
         String hint = "";
-        if (!s.built) {
-            hint = "村落未建成";
-        } else if (!s.active) {
+        if (!s.active) {
             hint = "按 B 打开商店";
         } else if (s.pending > 0) {
             hint = "剩余 " + s.pending + " 只";

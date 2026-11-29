@@ -2,6 +2,7 @@ package com.evolvinghorde.hub;
 
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
+import com.evolvinghorde.GameplayMode;
 import com.evolvinghorde.arena.ArenaSpawnGuard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -19,7 +20,8 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.eventbus.api.EventPriority;
 
 /**
- * 全球刷怪闸门：村落模式下主世界不再自然刷出怪物。
+ * 村落模式的刷怪闸门：只在超平坦/村落规则生效时，主世界不再自然刷出怪物。
+ * 普通生存世界完全走原版刷怪，不受这里影响。
  *
  * 只放行三类：
  * 1) 带 EH_HubSpawn 标记的（刷怪大厅、决斗场自己放的）；
@@ -38,6 +40,9 @@ public final class HubSpawnGate {
             return;
         }
         if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        if (!GameplayMode.usesVillageRules(level)) {
             return;
         }
         if (level.dimension() != Level.OVERWORLD) {
@@ -74,7 +79,10 @@ public final class HubSpawnGate {
         }
         MinecraftServer server = event.getServer();
         ServerLevel level = server.overworld();
-        if (level == null || level.getGameTime() % 100L != 0L) {
+        if (level == null || !GameplayMode.usesVillageRules(level)) {
+            return;
+        }
+        if (level.getGameTime() % 100L != 0L) {
             return;
         }
         BlockPos o = EHConfig.hubOrigin();

@@ -17,7 +17,16 @@ import java.util.Map;
  */
 public final class EHConfig {
 
+    public enum Mode {
+        AUTO,
+        SUPERFLAT,
+        NORMAL
+    }
+
     public static final ForgeConfigSpec SPEC;
+
+    // ---------------- 玩法模式 ----------------
+    public static final ForgeConfigSpec.EnumValue<Mode> GAMEPLAY_MODE;
 
     // ---------------- 生成 ----------------
     public static final ForgeConfigSpec.BooleanValue REPLACE_VANILLA;
@@ -131,6 +140,15 @@ public final class EHConfig {
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
+        b.comment("玩法模式：一个 jar，村落规则与原版生存规则分开",
+                "AUTO：超平坦世界自动走村落规则，普通世界走原版生存规则",
+                "SUPERFLAT：任何世界都强制村落规则（禁自然刷怪、常驻白天、自动建村）",
+                "NORMAL：任何世界都强制原版生存规则，只保留僵尸替换，不碰刷怪/时间/建村")
+                .push("gameplay");
+        GAMEPLAY_MODE = b.comment("当前玩法模式")
+                .defineEnum("mode", Mode.AUTO);
+        b.pop();
+
         b.comment("生成与替换").push("spawn");
         REPLACE_VANILLA = b.comment("把自然生成的原版僵尸按概率替换成进化僵尸")
                 .define("replaceVanilla", true);
@@ -214,11 +232,11 @@ public final class EHConfig {
         b.comment("村落世界（整合包主玩法）").push("hub");
         HUB_ENABLED = b.comment("总开关：关掉后村落玩法全部失效，行为回到 0.5.x")
                 .define("enabled", true);
-        HUB_AUTO_BUILD = b.comment("超平坦世界首次进入时自动铺村，不用再打 /ehhub build")
+        HUB_AUTO_BUILD = b.comment("村落规则下，超平坦世界首次进入时自动铺村；普通生存不自动建")
                 .define("autoBuild", true);
-        HUB_ALWAYS_DAY = b.comment("常驻白天：进世界后锁定正午并关闭昼夜循环，关掉恢复原版昼夜")
+        HUB_ALWAYS_DAY = b.comment("村落规则下常驻白天；普通生存保持原版昼夜")
                 .define("alwaysDay", true);
-        HUB_NO_NATURAL_SPAWN = b.comment("全局关闭自然刷怪，只在村落的三处场地里遇敌")
+        HUB_NO_NATURAL_SPAWN = b.comment("只在村落规则下全局关闭自然刷怪；普通生存完全不生效")
                 .define("noNaturalSpawn", true);
         HUB_ALLOW_PASSIVE = b.comment("放行被动生物（牛羊猪），否则村子里没有活物")
                 .define("allowPassive", true);
@@ -307,6 +325,10 @@ public final class EHConfig {
     // ------------------------------------------------------------------
     // 安全访问器：配置可能还没加载（例如客户端预览生成蛋）
     // ------------------------------------------------------------------
+
+    public static Mode mode() {
+        return safe(() -> GAMEPLAY_MODE.get(), Mode.AUTO);
+    }
 
     public static boolean replaceVanilla() {
         return safe(() -> REPLACE_VANILLA.get(), false);

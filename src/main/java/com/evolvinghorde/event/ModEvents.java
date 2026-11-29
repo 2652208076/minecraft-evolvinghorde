@@ -2,6 +2,7 @@ package com.evolvinghorde.event;
 
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
+import com.evolvinghorde.GameplayMode;
 import com.evolvinghorde.algo.Capability;
 import com.evolvinghorde.algo.GenePool;
 import com.evolvinghorde.algo.Trait;
@@ -47,8 +48,11 @@ public final class ModEvents {
         if (!EHConfig.replaceVanilla()) {
             return;
         }
-        // 村落模式默认全局禁自然刷怪：这里直接不接替，避免“取消原僵尸 -> 下一 tick 又补一只”
-        if (EHConfig.hubEnabled() && EHConfig.hubNoNaturalSpawn()) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        // 只有村落规则生效时才让出生成位；普通生存世界照旧由原版刷怪，再按概率替换。
+        if (EHConfig.hubEnabled() && EHConfig.hubNoNaturalSpawn() && GameplayMode.usesVillageRules(level)) {
             return;
         }
         Entity entity = event.getEntity();
@@ -60,9 +64,6 @@ public final class ModEvents {
             return;
         }
         if (entity.getPersistentData().getBoolean("EHKeepVanilla")) {
-            return;
-        }
-        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         if (level.random.nextDouble() >= EHConfig.replaceChance()) {

@@ -2,6 +2,7 @@ package com.evolvinghorde.hub;
 
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
+import com.evolvinghorde.GameplayMode;
 import com.evolvinghorde.algo.Genome;
 import com.evolvinghorde.algo.Rng;
 import com.evolvinghorde.arena.ArenaManager;
@@ -66,11 +67,14 @@ public final class HubManager {
             return;
         }
         ServerLevel level = event.getServer().overworld();
-        enforceDaylight(level);
+        boolean villageRules = GameplayMode.usesVillageRules(level);
+        if (villageRules) {
+            enforceDaylight(level);
+        }
         HubData hub = HubData.get(level);
 
-        // 超平坦世界进来就自动建村：不用再手打 /ehhub build
-        if (!hub.built && EHConfig.hubAutoBuild()
+        // 只有村落规则才自动建村：普通生存世界不会被强制铺村
+        if (!hub.built && villageRules && EHConfig.hubAutoBuild()
                 && level.getGameTime() % 20L == 0L
                 && !level.players().isEmpty()
                 && level.getChunkSource().getGenerator() instanceof FlatLevelSource) {
@@ -85,9 +89,9 @@ public final class HubManager {
         tickParkour(level, hub);
     }
 
-    /** 默认常驻白天：锁定白天并关闭原版昼夜循环；每 10 秒才检查一次，白天不反复发包。 */
+    /** 村落规则下常驻白天：锁定白天并关闭原版昼夜循环；每 10 秒才检查一次，白天不反复发包。 */
     private static void enforceDaylight(ServerLevel level) {
-        if (!EHConfig.hubAlwaysDay()) {
+        if (!GameplayMode.usesVillageRules(level) || !EHConfig.hubAlwaysDay()) {
             return;
         }
         GameRules rules = level.getGameRules();
@@ -112,6 +116,9 @@ public final class HubManager {
         HubBuilder.build(level, origin);
         hub.markBuilt(origin);
         level.setDefaultSpawnPos(origin.offset(0, 1, -44), 0.0F);
+        for (ServerPlayer player : level.players()) {
+            ArenaManager.sendState(player);
+        }
         EvolvingHorde.LOGGER.info("超平坦世界自动建村：原点 {}", origin.toShortString());
     }
 
