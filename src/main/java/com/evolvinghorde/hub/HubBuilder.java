@@ -2,14 +2,25 @@ package com.evolvinghorde.hub;
 
 import com.evolvinghorde.EHConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MapItem;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -50,10 +61,47 @@ public final class HubBuilder {
     private static final BlockState FENCE = Blocks.OAK_FENCE.defaultBlockState();
     private static final BlockState CHEST = Blocks.CHEST.defaultBlockState();
 
+    // 村庄彩绘材料：陶瓦、羊毛、木楼梯，全部原版方块
+    private static final BlockState WHITE_TERRA = Blocks.WHITE_TERRACOTTA.defaultBlockState();
+    private static final BlockState ORANGE_TERRA = Blocks.ORANGE_TERRACOTTA.defaultBlockState();
+    private static final BlockState YELLOW_TERRA = Blocks.YELLOW_TERRACOTTA.defaultBlockState();
+    private static final BlockState RED_TERRA = Blocks.RED_TERRACOTTA.defaultBlockState();
+    private static final BlockState LIME_TERRA = Blocks.LIME_TERRACOTTA.defaultBlockState();
+    private static final BlockState LIGHT_BLUE_TERRA = Blocks.LIGHT_BLUE_TERRACOTTA.defaultBlockState();
+    private static final BlockState OAK_PLANK = Blocks.OAK_PLANKS.defaultBlockState();
+    private static final BlockState OAK_LOG = Blocks.OAK_LOG.defaultBlockState();
+    private static final BlockState SPRUCE_STAIRS = Blocks.SPRUCE_STAIRS.defaultBlockState();
+    private static final BlockState RED_SAND_STAIRS = Blocks.RED_SANDSTONE_STAIRS.defaultBlockState();
+    private static final BlockState BRICK_STAIRS = Blocks.BRICK_STAIRS.defaultBlockState();
+    private static final BlockState SAND_STAIRS = Blocks.SANDSTONE_STAIRS.defaultBlockState();
+    private static final BlockState DARK_OAK_STAIRS = Blocks.DARK_OAK_STAIRS.defaultBlockState();
+    private static final BlockState RED_BANNER = Blocks.RED_BANNER.defaultBlockState();
+    private static final BlockState ORANGE_BANNER = Blocks.ORANGE_BANNER.defaultBlockState();
+    private static final BlockState YELLOW_BANNER = Blocks.YELLOW_BANNER.defaultBlockState();
+    private static final BlockState RED_WOOL = Blocks.RED_WOOL.defaultBlockState();
+    private static final BlockState WHITE_WOOL = Blocks.WHITE_WOOL.defaultBlockState();
+    private static final BlockState YELLOW_WOOL = Blocks.YELLOW_WOOL.defaultBlockState();
+    private static final BlockState POTTED_POPPY = Blocks.POTTED_POPPY.defaultBlockState();
+    private static final BlockState POTTED_DANDELION = Blocks.POTTED_DANDELION.defaultBlockState();
+
+    private static final byte C_GRASS = MapColor.GRASS.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_ROAD = MapColor.STONE.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_HALL = MapColor.QUARTZ.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_DARK = MapColor.DEEPSLATE.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_ORANGE = MapColor.COLOR_ORANGE.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_RED = MapColor.COLOR_RED.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_YELLOW = MapColor.COLOR_YELLOW.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_LIME = MapColor.COLOR_LIGHT_GREEN.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_CYAN = MapColor.COLOR_CYAN.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_BROWN = MapColor.COLOR_BROWN.getPackedId(MapColor.Brightness.NORMAL);
+    private static final byte C_GRAY = MapColor.COLOR_GRAY.getPackedId(MapColor.Brightness.NORMAL);
+
     public static void build(ServerLevel level, BlockPos origin) {
         clearZones(level, origin);
         roads(level, origin);
+        village(level, origin);
         mainHall(level, origin);
+        mapWall(level, origin);
         hordeHall(level, origin);
         duelArena(level, origin);
         parkour(level, origin);
@@ -170,8 +218,288 @@ public final class HubBuilder {
     }
 
     // ------------------------------------------------------------------
-    // 主服务大厅 33×33
+    // 村庄彩绘：门楼、四座阶梯屋顶小屋、四个集市摊、花箱
     // ------------------------------------------------------------------
+
+    private static void village(ServerLevel level, BlockPos o) {
+        gate(level, o);
+        cottage(level, o, 26, -26, Direction.WEST);
+        cottage(level, o, -26, -26, Direction.EAST);
+        cottage(level, o, 26, 26, Direction.WEST);
+        cottage(level, o, -26, 26, Direction.EAST);
+        stall(level, o, 22, 8);
+        stall(level, o, 22, -8);
+        stall(level, o, -22, 8);
+        stall(level, o, -22, -8);
+        // 门楼脚下的花箱，给石砖路加一点颜色
+        set(level, o, -4, 1, -20, POTTED_POPPY);
+        set(level, o, 4, 1, -20, POTTED_DANDELION);
+        set(level, o, -6, 1, -18, POTTED_DANDELION);
+        set(level, o, 6, 1, -18, POTTED_POPPY);
+    }
+
+    /** 主厅北门外的木石彩绘门楼，入口正对跑酷塔与北门。 */
+    private static void gate(ServerLevel level, BlockPos o) {
+        int gz = -19;
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int dy = 1; dy <= 5; dy++) {
+                set(level, o, sx * 4, dy, gz, dy == 2 ? YELLOW_TERRA : ORANGE_TERRA);
+            }
+            set(level, o, sx * 4, 6, gz, sx < 0 ? RED_BANNER : ORANGE_BANNER);
+            set(level, o, sx * 3, 5, gz, LANTERN);
+        }
+        for (int dx = -3; dx <= 3; dx++) {
+            set(level, o, dx, 6, gz, BRICK_STAIRS);
+        }
+        // 门额：用木台阶压出一点坡度，不挡路
+        for (int dx = -2; dx <= 2; dx++) {
+            set(level, o, dx, 7, gz, SPRUCE_STAIRS);
+        }
+    }
+
+    /** 9×9 小屋，白陶瓦墙、彩陶瓦腰线、四层阶梯屋顶，门朝向村庄中心。 */
+    private static void cottage(ServerLevel level, BlockPos o, int cx, int cz, Direction doorFace) {
+        int half = 4;
+        for (int dx = -half; dx <= half; dx++) {
+            for (int dz = -half; dz <= half; dz++) {
+                set(level, o, cx + dx, 0, cz + dz, OAK_PLANK);
+            }
+        }
+        for (int dy = 1; dy <= 4; dy++) {
+            for (int dx = -half; dx <= half; dx++) {
+                for (int dz = -half; dz <= half; dz++) {
+                    boolean edge = Math.abs(dx) == half || Math.abs(dz) == half;
+                    if (!edge) {
+                        continue;
+                    }
+                    boolean corner = Math.abs(dx) == half && Math.abs(dz) == half;
+                    boolean door = isDoor(dx, dz, doorFace);
+                    if (door && dy <= 2) {
+                        continue;
+                    }
+                    if (corner) {
+                        set(level, o, cx + dx, dy, cz + dz, OAK_LOG);
+                    } else if (dy == 3 && !door && isWindow(dx, dz, half)) {
+                        set(level, o, cx + dx, dy, cz + dz, Blocks.GLASS_PANE.defaultBlockState());
+                    } else {
+                        set(level, o, cx + dx, dy, cz + dz, dy == 2 ? YELLOW_TERRA : WHITE_TERRA);
+                    }
+                }
+            }
+        }
+        // 门旁挂灯、门口花盆、屋内工作台与箱子
+        int[] door = doorPos(doorFace);
+        set(level, o, cx + door[0], 4, cz + door[1], LANTERN);
+        set(level, o, cx + door[0] + door[2], 1, cz + door[1] + door[3], POTTED_POPPY);
+        set(level, o, cx + 2, 1, cz - 2, Blocks.CRAFTING_TABLE.defaultBlockState());
+        set(level, o, cx - 2, 1, cz + 2, CHEST);
+
+        // 阶梯屋顶：每升一层收一圈，边缘全部换成不同材质的楼梯
+        BlockState[] solid = {ORANGE_TERRA, RED_TERRA, YELLOW_TERRA, LIME_TERRA, LIGHT_BLUE_TERRA};
+        BlockState[] stairs = {RED_SAND_STAIRS, BRICK_STAIRS, SAND_STAIRS, DARK_OAK_STAIRS, SPRUCE_STAIRS};
+        for (int tier = 0; tier <= 4; tier++) {
+            int roofHalf = 5 - tier;
+            int y = 5 + tier;
+            for (int dx = -roofHalf; dx <= roofHalf; dx++) {
+                for (int dz = -roofHalf; dz <= roofHalf; dz++) {
+                    boolean edge = Math.abs(dx) == roofHalf || Math.abs(dz) == roofHalf;
+                    if (!edge) {
+                        set(level, o, cx + dx, y, cz + dz, solid[tier]);
+                        continue;
+                    }
+                    Direction face;
+                    if (dz == -roofHalf) {
+                        face = Direction.NORTH;
+                    } else if (dz == roofHalf) {
+                        face = Direction.SOUTH;
+                    } else if (dx == -roofHalf) {
+                        face = Direction.WEST;
+                    } else {
+                        face = Direction.EAST;
+                    }
+                    set(level, o, cx + dx, y, cz + dz, stairs[tier].setValue(StairBlock.FACING, face));
+                }
+            }
+        }
+        // 屋顶尖与砖砌烟囱
+        set(level, o, cx, 10, cz, YELLOW_TERRA);
+        for (int dy = 5; dy <= 9; dy++) {
+            set(level, o, cx + 5, dy, cz - 5, Blocks.BRICKS.defaultBlockState());
+        }
+        set(level, o, cx + 5, 10, cz - 5, Blocks.CAMPFIRE.defaultBlockState());
+    }
+
+    private static boolean isDoor(int dx, int dz, Direction face) {
+        return switch (face) {
+            case WEST -> dx == -4 && dz == 0;
+            case EAST -> dx == 4 && dz == 0;
+            case SOUTH -> dz == 4 && dx == 0;
+            case NORTH -> dz == -4 && dx == 0;
+            default -> false;
+        };
+    }
+
+    /** 返回门所在的墙格与门外的偏移：x、z、outX、outZ。 */
+    private static int[] doorPos(Direction face) {
+        return switch (face) {
+            case WEST -> new int[]{-4, 0, -1, 0};
+            case EAST -> new int[]{4, 0, 1, 0};
+            case SOUTH -> new int[]{0, 4, 0, 1};
+            case NORTH -> new int[]{0, -4, 0, -1};
+            default -> new int[]{0, -4, 0, -1};
+        };
+    }
+
+    private static boolean isWindow(int dx, int dz, int half) {
+        if (Math.abs(dx) == half) {
+            return Math.abs(dz) % 2 == 0;
+        }
+        return Math.abs(dx) % 2 == 0;
+    }
+
+    /** 5×5 集市摊：彩色条纹雨棚、木柱、木桶和吊灯。 */
+    private static void stall(ServerLevel level, BlockPos o, int cx, int cz) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                set(level, o, cx + dx, 0, cz + dz, SPRUCE);
+            }
+        }
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                for (int dy = 1; dy <= 3; dy++) {
+                    set(level, o, cx + sx * 2, dy, cz + sz * 2, FENCE);
+                }
+            }
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                BlockState wool = ((dx + dz) & 1) == 0 ? RED_WOOL : WHITE_WOOL;
+                if (dx == 0 && Math.abs(dz) <= 1) {
+                    wool = YELLOW_WOOL;
+                }
+                set(level, o, cx + dx, 4, cz + dz, wool);
+            }
+        }
+        set(level, o, cx, 1, cz, Blocks.BARREL.defaultBlockState());
+        set(level, o, cx, 3, cz, LANTERN);
+        set(level, o, cx + 1, 1, cz - 1, POTTED_DANDELION);
+        set(level, o, cx - 1, 1, cz + 1, POTTED_POPPY);
+    }
+
+    // ------------------------------------------------------------------
+    // 村落导览地图：主厅北墙 2×2 展示框 + 自取总图
+    // ------------------------------------------------------------------
+
+    private static void mapWall(ServerLevel level, BlockPos o) {
+        AABB oldFrames = new AABB(o.getX() + 4, o.getY() + 4, o.getZ() - 16,
+                o.getX() + 8, o.getY() + 8, o.getZ() - 13);
+        for (ItemFrame frame : level.getEntitiesOfClass(ItemFrame.class, oldFrames)) {
+            frame.discard();
+        }
+
+        // 四张 128×128 格的分幅图，拼成 2×2 的地图墙
+        frame(level, o, 5, 6, -15, createVillageMap(level, o, -32, -32, (byte) 0));
+        frame(level, o, 6, 6, -15, createVillageMap(level, o, 32, -32, (byte) 0));
+        frame(level, o, 5, 5, -15, createVillageMap(level, o, -32, 32, (byte) 0));
+        frame(level, o, 6, 5, -15, createVillageMap(level, o, 32, 32, (byte) 0));
+
+        wallSign(level, o, 5, 4, -15, Direction.SOUTH, "村落导览图", "北：跑酷塔  南：迷宫");
+
+        // 入口箱子放一张可带走的总图 + 指南针
+        set(level, o, 8, 1, -14, CHEST);
+        BlockEntity be = level.getBlockEntity(o.offset(8, 1, -14));
+        if (be instanceof ChestBlockEntity chest) {
+            chest.setItem(0, createVillageMap(level, o, 0, 0, (byte) 1));
+            chest.setItem(1, new ItemStack(Items.COMPASS));
+        }
+        wallSign(level, o, 8, 2, -15, Direction.SOUTH, "村落地图", "自取 · 按 B 商店");
+    }
+
+    private static void frame(ServerLevel level, BlockPos o, int dx, int dy, int dz, ItemStack stack) {
+        ItemFrame frame = new ItemFrame(level, o.offset(dx, dy, dz), Direction.SOUTH);
+        frame.setItem(stack, false);
+        level.addFreshEntity(frame);
+    }
+
+    private static void wallSign(ServerLevel level, BlockPos o, int dx, int dy, int dz, Direction face, String... lines) {
+        BlockPos p = o.offset(dx, dy, dz);
+        BlockState state = Blocks.OAK_WALL_SIGN.defaultBlockState()
+                .setValue(HorizontalDirectionalBlock.FACING, face);
+        level.setBlock(p, state, 3);
+        BlockEntity be = level.getBlockEntity(p);
+        if (be instanceof SignBlockEntity sign) {
+            SignText text = new SignText();
+            for (int i = 0; i < Math.min(lines.length, 4); i++) {
+                text.setMessage(i, Component.literal(lines[i]));
+            }
+            sign.setText(text, true);
+            level.sendBlockUpdated(p, state, state, 3);
+        }
+    }
+
+    /**
+     * 生成一张带村庄平面图的地图。scale 0 一格等于 1 方块，scale 1 一格等于 2 方块。
+     * 地图颜色直接写进 MapItemSavedData，展示框和玩家手持都能看到同一张图。
+     */
+    private static ItemStack createVillageMap(ServerLevel level, BlockPos o, int centerDx, int centerDz, byte scale) {
+        int cx = o.getX() + centerDx;
+        int cz = o.getZ() + centerDz;
+        ItemStack stack = MapItem.create(level, cx, cz, scale, true, false);
+        MapItemSavedData data = MapItem.getSavedData(stack, level);
+        if (data == null) {
+            return stack;
+        }
+        int step = 1 << scale;
+        for (int px = 0; px < 128; px++) {
+            for (int pz = 0; pz < 128; pz++) {
+                int wx = cx - 64 * step + px * step + step / 2;
+                int wz = cz - 64 * step + pz * step + step / 2;
+                data.setColor(px, pz, mapColor(wx - o.getX(), wz - o.getZ()));
+            }
+        }
+        // 锁定，避免玩家拿在手里时被地形自动刷新覆盖掉手绘平面图
+        MapItem.lockMap(level, stack);
+        return stack;
+    }
+
+    private static byte mapColor(int dx, int dz) {
+        int r2 = dx * dx + dz * dz;
+        if (r2 > 88 * 88) {
+            return C_GRASS;
+        }
+        if (Math.abs(dx) <= 16 && Math.abs(dz) <= 16) {
+            return C_HALL;
+        }
+        if (dx >= -72 && dx <= -32 && Math.abs(dz) <= 20) {
+            return C_DARK;
+        }
+        int duelRadius = EHConfig.duelRadius();
+        if ((dx - 52) * (dx - 52) + dz * dz <= duelRadius * duelRadius) {
+            return C_ORANGE;
+        }
+        if (Math.abs(dx) <= 10 && Math.abs(dz + 56) <= 10) {
+            return C_LIME;
+        }
+        if (Math.abs(dx) <= 13 && Math.abs(dz - 56) <= 13) {
+            return C_CYAN;
+        }
+        if (Math.abs(dx - 48) <= 8 && Math.abs(dz - 48) <= 4) {
+            return C_YELLOW;
+        }
+        if (Math.abs(Math.abs(dx) - 26) <= 5 && Math.abs(Math.abs(dz) - 26) <= 5) {
+            return C_BROWN;
+        }
+        if (Math.abs(Math.abs(dx) - 22) <= 3 && Math.abs(Math.abs(dz) - 8) <= 3) {
+            return C_RED;
+        }
+        if (Math.abs(dx) <= 2 || Math.abs(dz) <= 2) {
+            return C_ROAD;
+        }
+        if (r2 >= 86 * 86 && r2 <= 88 * 88) {
+            return C_GRAY;
+        }
+        return C_GRASS;
+    }
 
     private static void mainHall(ServerLevel level, BlockPos o) {
         int h = HubZones.MAIN_HALF;
