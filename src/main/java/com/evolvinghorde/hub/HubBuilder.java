@@ -1378,11 +1378,11 @@ public final class HubBuilder {
 
     /** 村庄 2.5：从南街西口接一条土路，通到西南角的西郊农庄。 */
     private static void villageOutskirts(ServerLevel level, BlockPos o) {
-        // 避开迷宫和池塘，从南街 x=-33 一路向南，再折向西
+        // 避开迷宫、池塘东岸长椅和面包房，从南街 x=-32 一路向南，再折向西
         for (int z = 35; z <= 54; z++) {
-            set(level, o, -33, 0, z, DIRT_PATH);
+            set(level, o, -32, 0, z, DIRT_PATH);
         }
-        for (int x = -46; x <= -33; x++) {
+        for (int x = -46; x <= -32; x++) {
             set(level, o, x, 0, 54, DIRT_PATH);
         }
         villageWestFarm(level, o, -54, 54);
