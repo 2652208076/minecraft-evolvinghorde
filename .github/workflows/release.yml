@@ -24,6 +24,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # 仓库里只推了 gradle-wrapper.properties，没有 wrapper 的 jar（二进制走不了 API），
+      # 所以直接用 setup-gradle 装一个同版本的 Gradle
       - name: Set up Gradle 8.8
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -34,6 +36,8 @@ jobs:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g'
         run: gradle build --no-daemon --console=plain
 
+      # 版本号只从 gradle.properties 读；整合包版本从 pack/modrinth.index.json 读。
+      # 注意：shell 变量与附件名一律用 ASCII（中文包名只放在 json 的 name 里，客户端会显示“决斗场”）。
       - name: Read version, package sources and modpack
         run: |
           set -e
@@ -47,6 +51,7 @@ jobs:
 
           git archive --format=zip --prefix=EvolvingHorde-$VER/ -o EvolvingHorde-$VER-source.zip HEAD
 
+          # 整合包现场打包：jar 放 overrides/mods/，Modrinth 客户端的 files 必须为空
           rm -rf pack_build
           mkdir -p pack_build/overrides/mods
           cp "build/libs/evolvinghorde-$VER.jar" pack_build/overrides/mods/
@@ -55,6 +60,8 @@ jobs:
 
           ls -l build/libs/ "$PACK_FILE" EvolvingHorde-$VER-source.zip
 
+      # 离线直装包：把枪械、光影前置、光影本体一起从 Modrinth CDN 拉下来，塞进 PCL 的 overrides。
+      # 附件名保持 ASCII，避免 shell 变量把中文吐成空串。
       - name: Package PCL pack
         run: |
           set -e
@@ -92,9 +99,51 @@ jobs:
           ( cd pcl_build && zip -qr "../$PCL_FILE" . )
           ls -l "$PCL_FILE"
 
+      # 手机版：只放模组本体 + TaCZ，不带光影（手机开光影基本卡死）。
+      # 安卓 Java 版靠 PojavLauncher / FoldCraftLauncher 跑，包内附安装说明。
+      - name: Package mobile pack
+        run: |
+          set -e
+          rm -rf mobile_build
+          mkdir -p mobile_build/mods
+          cp "build/libs/evolvinghorde-$VER.jar" mobile_build/mods/
+          cp pcl_build/overrides/mods/tacz-forge-1.20.1-1.2.0-hotfix.jar mobile_build/mods/
+
+          cat > mobile_build/README.txt <<'TXT'
+          决斗场 · 手机版（安卓 Java 版）
+          Minecraft 1.20.1 + Forge 47.3.0
+
+          包里有什么
+          - mods/evolvinghorde-0.6.3.jar  进化尸群本体
+          - mods/tacz-forge-1.20.1-1.2.0-hotfix.jar  枪械（TaCZ）
+          - 不含光影。手机开光影基本卡死，故不提供 Oculus 与 Complementary。
+
+          PojavLauncher 安装
+          1. 装好 1.20.1 + Forge 47.3.0 实例，先启动一次到标题界面再退出。
+          2. 把 mods 里两个 jar 复制到 .minecraft/mods（Pojav 的实例目录）。
+          3. 重新启动，进超平坦世界，执行 /ehhub build。
+
+          FoldCraftLauncher（FCL）安装
+          1. 新建 1.20.1 Forge 47.3.0 实例。
+          2. 把两个 jar 放进该实例的 mods 目录（或用 FCL 的“导入整合包”选中本压缩包）。
+          3. 启动后进超平坦世界，执行 /ehhub build。
+
+          手机设置建议
+          - 渲染距离 5~6，模拟距离 4，图形 Fancy 关，垂直同步关。
+          - 卡顿明显时先把 TaCZ 那个 jar 移走，只留模组本体，村落与决斗场照常可玩。
+          - TaCZ 首次进游戏会加载枪械资源，等十几秒属正常。
+          TXT
+
+          MOBILE_FILE="duel-arena-$PACK_VER-Mobile.zip"
+          echo "MOBILE_FILE=$MOBILE_FILE" >> "$GITHUB_ENV"
+          ( cd mobile_build && zip -qr "../$MOBILE_FILE" . )
+          ls -l "$MOBILE_FILE"
+
+      # 发版说明只维护一份：versions/README.md 直接当 Release 正文
       - name: Collect release notes
         run: cp versions/README.md notes.md
 
+      # 删掉历史遗留的坏名字资产（曾因中文变量被吐成空串产生 "-1.0.0.mrpack"）
       - name: Remove stale assets
         run: |
           API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${VER}"
@@ -110,6 +159,7 @@ jobs:
             echo "deleted asset $id -> $code"
           done
 
+      # 重复发同一版本时，把 tag 跟着动到本次提交，避免“Release 内容新、tag 指向旧提交”
       - name: Move tag to this commit
         run: |
           git tag -f "v$VER"
@@ -128,3 +178,4 @@ jobs:
             EvolvingHorde-${{ env.VER }}-source.zip
             ${{ env.PACK_FILE }}
             ${{ env.PCL_FILE }}
+            ${{ env.MOBILE_FILE }}
