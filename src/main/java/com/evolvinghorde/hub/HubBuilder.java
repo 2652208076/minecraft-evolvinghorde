@@ -343,6 +343,11 @@ public final class HubBuilder {
         // 村庄 2.3：西侧图书馆、东侧民兵所，外圈墙上补一圈灯笼
         villageLibrary(level, o, -36, 26);
         villageGuardHouse(level, o, 42, 28);
+        // 村庄 2.4：东侧蜂场、东北草坪、北门告示板与两条街的路灯
+        villageApiary(level, o, 30, 8);
+        villageGreen(level, o, 30, -16);
+        villageNoticeBoard(level, o, -8, -25);
+        villageStreetLamps(level, o);
         villageDetails(level, o);
         // 门楼脚下的花箱，给石砖路加一点颜色
         set(level, o, -4, 1, -20, POTTED_POPPY);
@@ -1369,9 +1374,136 @@ public final class HubBuilder {
         signPost(level, o, cx - 6, 1, cz, 0, "村中民兵所", "守卫 · 装备");
     }
 
+    /** 东侧蜂场：围栏、蜂箱、花圃和一张小长椅，给村子添点活气。 */
+    private static void villageApiary(ServerLevel level, BlockPos o, int cx, int cz) {
+        int hx = 3;
+        int hz = 3;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                set(level, o, cx + dx, 0, cz + dz, GRASS);
+            }
+        }
+        // 木栅栏，西侧留门，接回集市那条路
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                boolean edge = Math.abs(dx) == hx || Math.abs(dz) == hz;
+                if (!edge) {
+                    continue;
+                }
+                if (dx == -hx && dz == 0) {
+                    set(level, o, cx + dx, 1, cz + dz, Blocks.OAK_FENCE_GATE.defaultBlockState());
+                } else {
+                    set(level, o, cx + dx, 1, cz + dz, FENCE);
+                }
+            }
+        }
+        // 蜂箱贴在栅栏内侧，周围种花
+        set(level, o, cx - 1, 1, cz - hz + 1, Blocks.BEEHIVE.defaultBlockState());
+        set(level, o, cx + 1, 1, cz - hz + 1, Blocks.BEEHIVE.defaultBlockState());
+        for (int dx = -2; dx <= 2; dx += 2) {
+            for (int dz = -2; dz <= 2; dz += 2) {
+                set(level, o, cx + dx, 1, cz + dz,
+                        (Math.abs(dx + dz) % 3 == 0) ? POPPY : DANDELION);
+            }
+        }
+        set(level, o, cx - 2, 1, cz + 2, OAK_STAIRS.setValue(StairBlock.FACING, Direction.EAST));
+        set(level, o, cx + 2, 1, cz + 2, OAK_STAIRS.setValue(StairBlock.FACING, Direction.WEST));
+        for (int dx = 25; dx <= 26; dx++) {
+            set(level, o, dx, 0, cz, DIRT_PATH);
+        }
+        signPost(level, o, cx, 1, cz + hz + 2, 8, "村中蜂场", "蜂蜜 · 授粉");
+    }
+
+    /** 西侧村南草坪：草地、野餐桌、长椅、花边和四盏灯，给村子留一块空地。 */
+    private static void villageGreen(ServerLevel level, BlockPos o, int cx, int cz) {
+        int hx = 5;
+        int hz = 3;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                set(level, o, cx + dx, 0, cz + dz, GRASS);
+            }
+        }
+        // 四周花边，入口留空
+        for (int dx = -hx; dx <= hx; dx++) {
+            set(level, o, cx + dx, 1, cz - hz, flowerFor(dx));
+            if (Math.abs(dx) > 2) {
+                set(level, o, cx + dx, 1, cz + hz, flowerFor(dx + 2));
+            }
+        }
+        for (int dz = -hz + 1; dz <= hz - 1; dz++) {
+            set(level, o, cx - hx, 1, cz + dz, flowerFor(dz));
+            set(level, o, cx + hx, 1, cz + dz, flowerFor(dz + 1));
+        }
+        picnicTable(level, o, cx, cz);
+        // 四角灯柱
+        lampPost(level, o, cx - hx, cz - hz);
+        lampPost(level, o, cx + hx, cz - hz);
+        lampPost(level, o, cx - hx, cz + hz);
+        lampPost(level, o, cx + hx, cz + hz);
+        // 草坪入口接一条土路
+        for (int dx = cx + 5; dx <= cx + 8; dx++) {
+            set(level, o, dx, 0, cz, DIRT_PATH);
+        }
+        signPost(level, o, cx, 1, cz + hz + 2, 8, "村南草坪", "野餐 · 歇脚");
+    }
+
+    /** 5×3 野餐桌：四根木腿、两块桌面、南北两条长椅。 */
+    private static void picnicTable(ServerLevel level, BlockPos o, int cx, int cz) {
+        for (int dx = -2; dx <= 2; dx += 4) {
+            set(level, o, cx + dx, 1, cz - 1, FENCE);
+            set(level, o, cx + dx, 1, cz, FENCE);
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            set(level, o, cx + dx, 2, cz - 1, OAK_SLAB);
+            set(level, o, cx + dx, 2, cz, OAK_SLAB);
+            set(level, o, cx + dx, 1, cz - 2, OAK_STAIRS.setValue(StairBlock.FACING, Direction.SOUTH));
+            set(level, o, cx + dx, 1, cz + 1, OAK_STAIRS.setValue(StairBlock.FACING, Direction.NORTH));
+        }
+    }
+
+    private static void lampPost(ServerLevel level, BlockPos o, int dx, int dz) {
+        set(level, o, dx, 1, dz, FENCE);
+        set(level, o, dx, 2, dz, FENCE);
+        set(level, o, dx, 3, dz, LANTERN);
+    }
+
+    /** 北街与南街的路灯：只在没有建筑压到的空档里放，夜里沿路能看清。 */
+    private static void villageStreetLamps(ServerLevel level, BlockPos o) {
+        for (int x : new int[]{-20, -12, -4, 4, 12, 20}) {
+            lampPost(level, o, x, -34);
+        }
+        for (int x : new int[]{-20, -12, -4, 4, 20}) {
+            lampPost(level, o, x, 32);
+        }
+    }
+
+    /** 主厅北门外的村务告示板：三块墙牌，给新来的玩家指路。 */
+    private static void villageNoticeBoard(ServerLevel level, BlockPos o, int cx, int cz) {
+        for (int dx = -2; dx <= 2; dx += 4) {
+            set(level, o, cx + dx, 1, cz, FENCE);
+            set(level, o, cx + dx, 2, cz, FENCE);
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            set(level, o, cx + dx, 2, cz, OAK_PLANK);
+            set(level, o, cx + dx, 3, cz, OAK_PLANK);
+        }
+        wallSign(level, o, cx - 1, 2, cz + 1, Direction.SOUTH, "村中告示", "北：跑酷塔", "南：主厅");
+        wallSign(level, o, cx, 2, cz + 1, Direction.SOUTH, "西：刷怪厅", "东：决斗场", "商店按 B");
+        wallSign(level, o, cx + 1, 2, cz + 1, Direction.SOUTH, "村落地图", "北门内自取", "老存档 /ehhub build");
+    }
+
+    private static BlockState flowerFor(int seed) {
+        return switch (Math.abs(seed) % 5) {
+            case 0 -> POPPY;
+            case 1 -> DANDELION;
+            case 2 -> CORNFLOWER;
+            case 3 -> OXEYE_DAISY;
+            default -> ALLIUM;
+        };
+    }
+
     /** 村庄 2.2 的活物：八个有职业的村民和牧场里的牛羊鸡。 */
-    private static void villageLife(ServerLevel level, BlockPos o) {
-        AABB area = new AABB(o.getX() - 60, o.getY() - 6, o.getZ() - 60,
+    private static void villageLife(ServerLevel level, BlockPos o) {        AABB area = new AABB(o.getX() - 60, o.getY() - 6, o.getZ() - 60,
                 o.getX() + 60, o.getY() + 30, o.getZ() + 60);
         for (Villager v : level.getEntitiesOfClass(Villager.class, area)) {
             if (v.getPersistentData().getBoolean(VILLAGE_MOB_TAG)) {
@@ -1688,6 +1820,16 @@ public final class HubBuilder {
         }
         if (Math.abs(Math.abs(dx) - 22) <= 3 && Math.abs(Math.abs(dz) - 8) <= 3) {
             return C_RED;
+        }
+        // 村庄 2.4：东侧蜂场与东北草坪
+        if (dx >= 27 && dx <= 33 && dz >= 5 && dz <= 11) {
+            return C_LIME;
+        }
+        if (dx >= 25 && dx <= 35 && dz >= -19 && dz <= -13) {
+            return C_LIME;
+        }
+        if (dx >= -10 && dx <= -6 && dz >= -26 && dz <= -24) {
+            return C_BROWN;
         }
         if (Math.abs(dx) <= 2 || Math.abs(dz) <= 2) {
             return C_ROAD;
