@@ -75,6 +75,7 @@ public final class EHConfig {
     // ---------------- 村落（hub） ----------------
     public static final ForgeConfigSpec.BooleanValue HUB_ENABLED;
     public static final ForgeConfigSpec.BooleanValue HUB_AUTO_BUILD;
+    public static final ForgeConfigSpec.BooleanValue HUB_ALWAYS_DAY;
     public static final ForgeConfigSpec.BooleanValue HUB_NO_NATURAL_SPAWN;
     public static final ForgeConfigSpec.BooleanValue HUB_ALLOW_PASSIVE;
     public static final ForgeConfigSpec.BooleanValue HUB_ALLOW_SPAWNER;
@@ -215,6 +216,8 @@ public final class EHConfig {
                 .define("enabled", true);
         HUB_AUTO_BUILD = b.comment("超平坦世界首次进入时自动铺村，不用再打 /ehhub build")
                 .define("autoBuild", true);
+        HUB_ALWAYS_DAY = b.comment("常驻白天：进世界后锁定正午并关闭昼夜循环，关掉恢复原版昼夜")
+                .define("alwaysDay", true);
         HUB_NO_NATURAL_SPAWN = b.comment("全局关闭自然刷怪，只在村落的三处场地里遇敌")
                 .define("noNaturalSpawn", true);
         HUB_ALLOW_PASSIVE = b.comment("放行被动生物（牛羊猪），否则村子里没有活物")
@@ -457,6 +460,10 @@ public final class EHConfig {
 
     public static boolean hubAutoBuild() {
         return safe(() -> HUB_AUTO_BUILD.get(), true);
+    }
+
+    public static boolean hubAlwaysDay() {
+        return safe(() -> HUB_ALWAYS_DAY.get(), true);
     }
 
     public static boolean hubNoNaturalSpawn() {

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
@@ -65,6 +66,7 @@ public final class HubManager {
             return;
         }
         ServerLevel level = event.getServer().overworld();
+        enforceDaylight(level);
         HubData hub = HubData.get(level);
 
         // 超平坦世界进来就自动建村：不用再手打 /ehhub build
@@ -81,6 +83,22 @@ public final class HubManager {
         tickHall(level, hub);
         tickDuel(level, hub);
         tickParkour(level, hub);
+    }
+
+    /** 默认常驻白天：锁定正午，并关闭原版昼夜循环；配置里可关。 */
+    private static void enforceDaylight(ServerLevel level) {
+        if (!EHConfig.hubAlwaysDay()) {
+            return;
+        }
+        GameRules rules = level.getGameRules();
+        if (rules.getBoolean(GameRules.RULE_DAYLIGHT)) {
+            rules.getRule(GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        }
+        // 每秒校正一次，睡觉/命令改时间后也会被拉回正午
+        if (level.getGameTime() % 20L == 0L
+                && level.getDayTime() % 24000L != 6000L) {
+            level.setDayTime(6000L);
+        }
     }
 
     /** 超平坦世界首进时自动铺村，等同于执行一次 /ehhub build。 */
