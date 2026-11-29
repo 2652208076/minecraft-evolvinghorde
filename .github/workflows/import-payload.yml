@@ -19,7 +19,7 @@ jobs:
 
       - name: Download and apply payload
         env:
-          PAYLOAD_URL: https://aka.doubaocdn.com/s/pgzuGkOYwt
+          PAYLOAD_URL: https://aka.doubaocdn.com/s/sg7BB5c5z4
         run: |
           set -e
           curl -fL --retry 3 -o payload.zip "$PAYLOAD_URL"
@@ -30,7 +30,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "0.7.12: 跑酷双线（标准塔 + 精准线）与独立纪录"
+          git commit -m "0.7.13: 庄园 3.0（西郊庄园主楼、庭院、称谓统一）"
           git push origin HEAD:main
 
       - name: Dispatch release build
