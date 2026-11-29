@@ -87,6 +87,8 @@ public final class HubBuilder {
     private static final BlockState OAK_PLANK = Blocks.OAK_PLANKS.defaultBlockState();
     private static final BlockState OAK_LOG = Blocks.OAK_LOG.defaultBlockState();
     private static final BlockState DARK_OAK_LOG = Blocks.DARK_OAK_LOG.defaultBlockState();
+    private static final BlockState HEDGE = Blocks.OAK_LEAVES.defaultBlockState()
+            .setValue(LeavesBlock.PERSISTENT, true);
     private static final BlockState SPRUCE_STAIRS = Blocks.SPRUCE_STAIRS.defaultBlockState();
     private static final BlockState RED_SAND_STAIRS = Blocks.RED_SANDSTONE_STAIRS.defaultBlockState();
     private static final BlockState BRICK_STAIRS = Blocks.BRICK_STAIRS.defaultBlockState();
@@ -349,7 +351,7 @@ public final class HubBuilder {
         villageGreen(level, o, 30, -16);
         villageNoticeBoard(level, o, -8, -25);
         villageStreetLamps(level, o);
-        // 庄园 2.5：西南角先落一处西郊庄园，作为第一块正式扩建区
+        // 庄园 2.5：西南角先落一处西郊庄园，作为第一块正式扩建区；3.1 补地下酒窖、葡萄园和林荫道
         villageOutskirts(level, o);
         villageDetails(level, o);
         // 门楼脚下的花箱，给石砖路加一点颜色
@@ -1387,11 +1389,27 @@ public final class HubBuilder {
         for (int x = HubZones.MANOR_CX + HubZones.MANOR_HALF_X; x <= -32; x++) {
             set(level, o, x, 0, 54, DIRT_PATH);
         }
+        manorAvenue(level, o);
+    }
+
+    /** 南街到庄园东门的林荫道：两排修剪过的橡树篱，两组灯柱夹着土路。 */
+    private static void manorAvenue(ServerLevel level, BlockPos o) {
+        // 只铺到 x=-33，给南街西口的竖向土路让开，避免树篱把路堵死
+        for (int x = -40; x <= -33; x++) {
+            set(level, o, x, 1, 52, HEDGE);
+            set(level, o, x, 2, 52, HEDGE);
+            set(level, o, x, 1, 56, HEDGE);
+            set(level, o, x, 2, 56, HEDGE);
+        }
+        for (int x = -40; x <= -36; x += 4) {
+            lampPost(level, o, x, 50);
+            lampPost(level, o, x, 58);
+        }
     }
 
     /**
      * 西郊庄园：23×17 的围墙地块。东门正对南街，西侧是两层主楼，东侧是喷泉前庭，
-     * 南侧是马车房和菜园。主楼、庭院、门楼和庄园居民都在这一个街区里。
+     * 南侧是马车房和葡萄园。主楼、庭院、门楼和庄园居民都在这一个街区里。
      */
     private static void manorEstate(ServerLevel level, BlockPos o, int cx, int cz) {
         int hx = HubZones.MANOR_HALF_X;
@@ -1446,9 +1464,9 @@ public final class HubBuilder {
         set(level, o, cx + 4, 1, cz + 1, OAK_STAIRS.setValue(StairBlock.FACING, Direction.WEST));
         set(level, o, cx + 4, 1, cz, OAK_SLAB);
 
-        // 南侧：马车房 + 菜园，补足庄园自给自足的生活面
+        // 南侧：马车房 + 葡萄园，补足庄园自给自足的生活面
         coachHouse(level, o, cx - 6, cz + 6);
-        estateCrops(level, o, cx + 2, cz + 6);
+        manorVineyard(level, o, cx + 2, cz + 6);
 
         signPost(level, o, cx + hx + 1, 1, cz + 4, 8, "西郊庄园", "主楼 · 花园", "东门");
         signPost(level, o, cx - 3 + 7, 1, cz - 1 + 5, 8, "庄园主楼", "会客 · 起居");
@@ -1561,6 +1579,8 @@ public final class HubBuilder {
         set(level, o, cx - 4, 1, cz + 2, CHEST);
         set(level, o, cx, 1, cz - 2, WHITE_CARPET);
         set(level, o, cx + 2, 1, cz - 2, POTTED_POPPY);
+        set(level, o, cx, 3, cz, LANTERN);
+        set(level, o, cx - 2, 3, cz, LANTERN);
         for (int dy = 1; dy <= 4; dy++) {
             set(level, o, cx - 5, dy, cz,
                     Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
@@ -1571,6 +1591,55 @@ public final class HubBuilder {
         set(level, o, cx + 4, 5, cz - 1, BOOKSHELF);
         set(level, o, cx + 4, 5, cz + 1, CHEST);
         set(level, o, cx, 5, cz, WHITE_CARPET);
+        // 地下酒窖：从主厅西墙爬梯下去，给庄园补一层可探索的储酒空间
+        manorWineCellar(level, o, cx, cz);
+    }
+
+    /**
+     * 主楼地下酒窖：11×7 石砖酒窖，西墙爬梯直达主厅。
+     * 木桶沿墙排开，长桌、吊灯、箱子和地毯把这里撑成能待客的品鉴间。
+     */
+    private static void manorWineCellar(ServerLevel level, BlockPos o, int cx, int cz) {
+        int hx = 5;
+        int hz = 3;
+        int floorY = -4;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                boolean edge = Math.abs(dx) == hx || Math.abs(dz) == hz;
+                if (edge) {
+                    for (int dy = floorY; dy <= -1; dy++) {
+                        set(level, o, cx + dx, dy, cz + dz, STONE_BRICK);
+                    }
+                } else {
+                    set(level, o, cx + dx, floorY, cz + dz, DARK_OAK_PLANK);
+                    for (int dy = floorY + 1; dy <= -1; dy++) {
+                        set(level, o, cx + dx, dy, cz + dz, AIR);
+                    }
+                }
+            }
+        }
+        // 西墙爬梯：穿过主厅地板，落到酒窖地面
+        for (int dy = floorY + 1; dy <= 0; dy++) {
+            set(level, o, cx - 4, dy, cz,
+                    Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
+        }
+        // 酒桶、长桌、吊灯、箱子和地毯
+        for (int dx = -4; dx <= 4; dx++) {
+            if (dx != -4) {
+                set(level, o, cx + dx, -2, cz + 2, BARREL);
+                set(level, o, cx + dx, -2, cz - 2, BARREL);
+            }
+        }
+        for (int dx = 1; dx <= 3; dx++) {
+            set(level, o, cx + dx, -2, cz, FENCE);
+            set(level, o, cx + dx, -3, cz, OAK_SLAB);
+        }
+        set(level, o, cx - 2, -2, cz, CHEST);
+        set(level, o, cx + 1, -2, cz - 1, WHITE_CARPET);
+        set(level, o, cx - 3, -1, cz, LANTERN);
+        set(level, o, cx + 2, -1, cz, LANTERN);
+        set(level, o, cx - 2, -2, cz + 1, BARREL);
+        signPost(level, o, cx, -3, cz + hz, 8, "庄园酒窖", "桶藏 · 品鉴", "主厅西墙下");
     }
 
     /** 前庭喷泉：5×5 石沿、3×3 水面，中央石柱顶灯。 */
@@ -1621,8 +1690,8 @@ public final class HubBuilder {
         set(level, o, cx + 2, 1, cz, CAULDRON);
     }
 
-    /** 南侧菜园：三行成熟作物，中间留一格水渠。 */
-    private static void estateCrops(ServerLevel level, BlockPos o, int cx, int cz) {
+    /** 南侧葡萄园：三行甜浆果，中间水渠，木架和酒桶把收成接回地下酒窖。 */
+    private static void manorVineyard(ServerLevel level, BlockPos o, int cx, int cz) {
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0) {
@@ -1630,12 +1699,19 @@ public final class HubBuilder {
                     continue;
                 }
                 set(level, o, cx + dx, 0, cz + dz, FARMLAND);
-                set(level, o, cx + dx, 1, cz + dz,
-                        dz == 0 ? WHEAT : (dz > 0 ? CARROTS : POTATOES));
+                set(level, o, cx + dx, 1, cz + dz, Blocks.SWEET_BERRY_BUSH.defaultBlockState());
             }
+        }
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dy = 2; dy <= 3; dy++) {
+                set(level, o, cx - 2, dy, cz + dz, FENCE);
+                set(level, o, cx + 2, dy, cz + dz, FENCE);
+            }
+            set(level, o, cx, 4, cz + dz, HEDGE);
         }
         set(level, o, cx - 2, 1, cz + 2, COMPOSTER);
         set(level, o, cx + 2, 1, cz + 2, BARREL);
+        signPost(level, o, cx + 3, 1, cz, 8, "庄园葡萄园", "甜浆果 · 酿酒");
     }
 
     /** 东侧蜂场：围栏、蜂箱、花圃和一张小长椅，给庄园添点活气。 */
@@ -2038,7 +2114,7 @@ public final class HubBuilder {
         if (Math.abs(dx - 48) <= 8 && Math.abs(dz - 48) <= 4) {
             return C_YELLOW;
         }
-        // 西南角西郊庄园：主楼棕色、前庭橙色、菜园黄绿色
+        // 西南角西郊庄园：主楼棕色、前庭橙色、葡萄园黄绿色
         if (dx >= -63 && dx <= -41 && dz >= 44 && dz <= 60) {
             if (dx >= -61 && dx <= -49 && dz >= 47 && dz <= 55) {
                 return C_BROWN;
@@ -2615,3 +2691,4 @@ public final class HubBuilder {
         }
     }
 }
+
