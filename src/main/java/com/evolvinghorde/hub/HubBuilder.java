@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Random;
 
 /**
@@ -389,37 +391,81 @@ public final class HubBuilder {
     // 玻璃迷宫
     // ------------------------------------------------------------------
 
-    private static void maze(ServerLevel level, BlockPos o) {
+    public static void maze(ServerLevel level, BlockPos o) {
         int cz = HubZones.MAZE_CZ;
         int h = HubZones.MAZE_HALF;
+        int size = h * 2 + 1;
         floor(level, o, -h, cz - h, h, cz + h, STONE_BRICK);
         Random rnd = new Random(o.hashCode() * 17L + 3L);
+
+        // 先铺满 4 层玻璃，再用 DFS 挖通，得到真正的单路径迷宫（不是随机柱子）
         for (int dx = -h; dx <= h; dx++) {
             for (int dz = cz - h; dz <= cz + h; dz++) {
-                boolean edge = Math.abs(dx) == h || Math.abs(dz - cz) == h;
-                if (edge) {
-                    // 南侧留一个 3 格宽的入口
-                    boolean entrance = Math.abs(dx) <= 1 && dz > cz + h - 2;
-                    for (int dy = 1; dy <= 3; dy++) {
-                        if (!entrance) {
-                            set(level, o, dx, dy, dz, GLASS);
-                        }
-                    }
-                    continue;
-                }
-                if (rnd.nextDouble() < 0.28) {
-                    for (int dy = 1; dy <= 2; dy++) {
-                        set(level, o, dx, dy, dz, GLASS);
-                    }
+                for (int dy = 1; dy <= 4; dy++) {
+                    set(level, o, dx, dy, dz, GLASS);
                 }
             }
         }
-        // 中心宝箱：内容不在这里塞，交给 MazeLoot 按玩家冷却随机刷新
-        set(level, o, 0, 1, cz, CHEST);
+
+        boolean[][] visited = new boolean[size][size];
+        Deque<int[]> stack = new ArrayDeque<>();
+        int startX = h;          // 北侧入口正对的中轴
+        int startZ = 1;
+        visited[startX][startZ] = true;
+        stack.push(new int[]{startX, startZ});
+        carveMazeCell(level, o, h, startX, startZ, cz);
+
+        int[][] dirs = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}};
+        while (!stack.isEmpty()) {
+            int[] cur = stack.peek();
+            int[] next = null;
+            int[] order = {0, 1, 2, 3};
+            for (int i = order.length - 1; i > 0; i--) {
+                int j = rnd.nextInt(i + 1);
+                int t = order[i];
+                order[i] = order[j];
+                order[j] = t;
+            }
+            for (int d : order) {
+                int nx = cur[0] + dirs[d][0];
+                int nz = cur[1] + dirs[d][1];
+                if (nx <= 0 || nx >= size - 1 || nz <= 0 || nz >= size - 1 || visited[nx][nz]) {
+                    continue;
+                }
+                next = new int[]{nx, nz};
+                carveMazeCell(level, o, h, nx, nz, cz);
+                carveMazeCell(level, o, h, (cur[0] + nx) / 2, (cur[1] + nz) / 2, cz);
+                visited[nx][nz] = true;
+                stack.push(next);
+                break;
+            }
+            if (next == null) {
+                stack.pop();
+            }
+        }
+
+        // 入口开在北墙正中，朝村子方向；挖成 3 格高，顶部仍有玻璃压着不能翻墙
+        for (int dy = 1; dy <= 3; dy++) {
+            set(level, o, 0, dy, cz - h, AIR);
+        }
+
+        // 中心 3×3 小房间 + 宝箱
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = 1; dy <= 3; dy++) {
+                    set(level, o, dx, dy, cz + dz, AIR);
+                }
                 set(level, o, dx, 0, cz + dz, CHISELED);
             }
+        }
+        set(level, o, 0, 1, cz, CHEST);
+    }
+
+    private static void carveMazeCell(ServerLevel level, BlockPos o, int half, int gx, int gz, int cz) {
+        int dx = gx - half;
+        int dz = cz - half + gz;
+        for (int dy = 1; dy <= 3; dy++) {
+            set(level, o, dx, dy, dz, AIR);
         }
     }
 

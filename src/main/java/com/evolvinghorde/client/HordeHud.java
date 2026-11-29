@@ -154,42 +154,35 @@ public final class HordeHud {
     }
 
     private static void drawOverview(Font font, GuiGraphics g, HordeInfoPacket p) {
-        String line1 = String.format("进化尸群  G%d  池 %d/%d  best %.2f  mean %.2f  评 %d",
-                p.poolGeneration, p.poolSize, p.poolCapacity, p.bestFitness, p.meanFitness, p.evaluations);
-        String line2 = "能力 ";
-        Map<String, Integer> pieces = new HashMap<>();
+        int unlocked = 0;
         for (Capability capability : Capability.ALL) {
-            int pct = p.poolSize == 0 ? 0 : (int) Math.round(100.0D * p.capUnlocked[capability.ordinal()] / p.poolSize);
-            pieces.put(capability.label, pct);
-            line2 = line2 + capability.label + " " + pct + "%  ";
+            if (p.unlocked(capability)) {
+                unlocked++;
+            }
         }
+        String line1 = String.format("进化尸群 G%d · 池 %d/%d · 评 %d",
+                p.poolGeneration, p.poolSize, p.poolCapacity, p.evaluations);
+        String line2 = String.format("best %.2f · mean %.2f · 能力 %d/%d",
+                p.bestFitness, p.meanFitness, unlocked, Capability.ALL.length);
 
         int w = Math.max(font.width(line1), font.width(line2)) + PAD * 2;
-        int h = 24;
+        int h = 26;
         g.fill(4, 4, 4 + w, 4 + h, BG_SOFT);
         g.fill(4, 4, 4 + w, 5, BORDER);
-        g.drawString(font, line1, 4 + PAD, 8, TEXT, false);
-
-        int x = 4 + PAD;
-        for (Capability capability : Capability.ALL) {
-            String chunk = capability.label + " ";
-            g.drawString(font, chunk, x, 20, TEXT_DIM, false);
-            x += font.width(chunk);
-            String pct = pieces.get(capability.label) + "%";
-            int color = pieces.get(capability.label) > 0 ? ACCENT : TEXT_DIM;
-            g.drawString(font, pct, x, 20, color, false);
-            x += font.width(pct) + 6;
-        }
+        g.drawString(font, line1, 4 + PAD, 7, TEXT, false);
+        g.drawString(font, line2, 4 + PAD, 18, TEXT_DIM, false);
     }
 
     private static void drawCard(Font font, GuiGraphics g, HordeInfoPacket p, int width, int height) {
         int w = 208;
         int h = 84;
-        int x0 = width / 2 - w / 2;
-        int y0 = height - h - 34;
+        // 卡片贴左下角，抬到快捷栏上方，不再压准星和物品栏
+        int x0 = 4;
+        int y0 = height - h - 56;
         g.fill(x0, y0, x0 + w, y0 + h, BG);
         g.fill(x0, y0, x0 + w, y0 + 1, BORDER);
         g.fill(x0, y0 + h - 1, x0 + w, y0 + h, BORDER);
+        g.enableScissor(x0, y0, x0 + w, y0 + h);
 
         int x = x0 + PAD;
         int y = y0 + PAD;
@@ -254,6 +247,7 @@ public final class HordeHud {
                 g.drawString(font, v, cx + cw + 2, y + 1, 0xFF6A6A80, false);
             }
         }
+        g.disableScissor();
     }
 
     private static String capsSummary(HordeInfoPacket p) {

@@ -15,7 +15,7 @@ import java.util.List;
 public final class ArenaHud {
 
     private static final int PAD = 6;
-    private static final int W = 132;
+    private static final int W = 160;
     private static final int BG = 0xC8121218;
     private static final int BORDER = 0x66FFC94D;
     private static final int GOLD = 0xFFFFC94D;
@@ -32,7 +32,7 @@ public final class ArenaHud {
             return;
         }
 
-        int x0 = width - W - 4;
+        int x0 = width - W - 6;
         int y0 = 34;
         int h = 44;
         g.fill(x0, y0, x0 + W, y0 + h, BG);
@@ -56,17 +56,33 @@ public final class ArenaHud {
         y += 11;
         String hint = "";
         if (!s.built) {
-            hint = "未建造决斗场";
+            hint = "村落未建成";
         } else if (!s.active) {
-            hint = "站进场地按 K 买装备";
+            hint = "按 B 打开商店";
         } else if (s.pending > 0) {
             hint = "剩余 " + s.pending + " 只";
         } else if (s.gapTicks > 0) {
             hint = "下一波 " + (s.gapTicks / 20 + 1) + "s";
         }
-        g.drawString(font, hint, x, y, DIM, false);
+        g.drawString(font, fit(font, hint, W - PAD * 2), x, y, DIM, false);
 
         drawFloats(font, g, x0 + W / 2, y0 + h + 6);
+    }
+
+    private static String fit(Font font, String text, int maxWidth) {
+        if (font.width(text) <= maxWidth) {
+            return text;
+        }
+        String ellipsis = "…";
+        int w = maxWidth - font.width(ellipsis);
+        StringBuilder sb = new StringBuilder();
+        for (char c : text.toCharArray()) {
+            if (font.width(sb.toString() + c) > w) {
+                break;
+            }
+            sb.append(c);
+        }
+        return sb + ellipsis;
     }
 
     private static void drawFloats(Font font, GuiGraphics g, int centerX, int baseY) {

@@ -27,7 +27,7 @@ public final class HubZones {
     public static final int PARK_CZ = -56;
     public static final int PARK_TOP = 16;
     /** 玻璃迷宫：南侧 */
-    public static final int MAZE_HALF = 12;
+    public static final int MAZE_HALF = 13;
     public static final int MAZE_CZ = 56;
     /** 靶场：东南 */
     public static final int RANGE_HALF_X = 8;

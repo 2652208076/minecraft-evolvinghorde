@@ -35,6 +35,8 @@ public final class HubCommands {
         d.register(Commands.literal("ehhub")
                 .then(Commands.literal("build")
                         .executes(ctx -> build(ctx.getSource())))
+                .then(Commands.literal("maze")
+                        .executes(ctx -> maze(ctx.getSource())))
                 .then(Commands.literal("hall")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.argument("tier", IntegerArgumentType.integer(1, 5))
@@ -73,6 +75,18 @@ public final class HubCommands {
         level.setDefaultSpawnPos(origin.offset(0, 1, -44), 0.0F);
         source.sendSuccess(() -> Component.literal("村落已铺好：原点 " + origin.toShortString()
                 + "，范围内高出地面 " + cleared + " 格的地形已清空，出生点移到村门内侧"), true);
+        return 1;
+    }
+
+    private static int maze(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        HubData hub = HubData.get(level);
+        if (!hub.built) {
+            source.sendFailure(Component.literal("先 /ehhub build 把村子建出来"));
+            return 0;
+        }
+        HubBuilder.maze(level, hub.origin());
+        source.sendSuccess(() -> Component.literal("迷宫已按新布局重铺：入口朝村子（北），单路径、有顶"), true);
         return 1;
     }
 

@@ -4,6 +4,8 @@ import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
 import com.evolvinghorde.data.GenePoolData;
 import com.evolvinghorde.entity.EvolvingZombie;
+import com.evolvinghorde.hub.HubData;
+import com.evolvinghorde.hub.HubZones;
 import com.evolvinghorde.network.ArenaStatePacket;
 import com.evolvinghorde.network.CoinFloatPacket;
 import com.evolvinghorde.network.HordeNet;
@@ -189,9 +191,14 @@ public final class ArenaManager {
         }
         ServerLevel level = player.serverLevel();
         ArenaData data = ArenaData.get(level);
-        if (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(),
-                data.radius + EHConfig.arenaBuyMargin())) {
-            player.displayClientMessage(Component.literal("请站到决斗场里再用商店"), true);
+        HubData hubData = HubData.get(level);
+        boolean inHubHall = hubData.built && HubZones.within(
+                hubData.origin().offset(HubZones.HALL_CX, 0, 0),
+                player.getX(), player.getZ(), HubZones.HALL_HALF + 2);
+        if (!inHubHall
+                && (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(),
+                        data.radius + EHConfig.arenaBuyMargin()))) {
+            player.displayClientMessage(Component.literal("请站到主厅或决斗场里再用商店"), true);
             return;
         }
         if (!offer.canBuy().test(player)) {

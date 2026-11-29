@@ -2,7 +2,11 @@ package com.evolvinghorde.network;
 
 import com.evolvinghorde.arena.ArenaData;
 import com.evolvinghorde.client.ArenaClientState;
+import com.evolvinghorde.hub.HubData;
+import com.evolvinghorde.hub.HubZones;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -43,6 +47,19 @@ public final class ArenaStatePacket {
         p.cy = data.cy;
         p.cz = data.cz;
         p.radius = data.radius;
+
+        // 村落模式：决斗场由 HubBuilder 一起建好，但旧版 ArenaData 没被标记。
+        // 这里把“已建”与商店坐标指到村落，HUD 才不会一直显示“未建造决斗场”。
+        ServerLevel level = player.serverLevel();
+        HubData hub = HubData.get(level);
+        if (!data.built && hub.built) {
+            BlockPos hall = hub.origin().offset(HubZones.HALL_CX, 0, 0);
+            p.built = true;
+            p.cx = hall.getX();
+            p.cy = hall.getY();
+            p.cz = hall.getZ();
+            p.radius = HubZones.HALL_HALF + 4;
+        }
         return p;
     }
 

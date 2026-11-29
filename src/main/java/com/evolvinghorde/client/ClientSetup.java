@@ -25,11 +25,11 @@ public final class ClientSetup {
             GLFW.GLFW_KEY_I,
             "key.categories.evolvinghorde");
 
-    /** 默认 K 键：在决斗场里打开商店。 */
+    /** 默认 B 键：在决斗场里打开商店。K 被 Oculus 的光影开关占用，改用 B。 */
     public static final KeyMapping SHOP_KEY = new KeyMapping(
             "key.evolvinghorde.shop",
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_K,
+            GLFW.GLFW_KEY_B,
             "key.categories.evolvinghorde");
 
     /** 默认 F 键：技能槽 1。 */
