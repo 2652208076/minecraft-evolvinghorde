@@ -99,3 +99,76 @@ for stage in ("ONE", "TWO", "THREE"):
 
 print("结论：" + ("通过几何硬条件" if ok else "存在不可行/冲突点"))
 print(f"最大水平空档：{max_gap} 格；最大上升：{max(b['y'] - a['y'] for a, b in zip(seq, seq[1:]))} 格")
+
+# ------------------------------------------------------------------
+# 精准线：1×1 窄台、无检查点，单独校验
+# ------------------------------------------------------------------
+PREC_SRC = Path(__file__).resolve().parents[1] / "src/main/java/com/evolvinghorde/hub/ParkourPrecision.java"
+ptext = PREC_SRC.read_text(encoding="utf-8")
+
+
+def pconst(name: str, default: int) -> int:
+    m = re.search(rf"public static final int {name} = (-?\d+)", ptext)
+    return int(m.group(1)) if m else default
+
+
+pstart = dict(x1=pconst("START_CX", -11) - pconst("START_HALF", 1),
+              z1=pconst("START_CZ", -47) - pconst("START_HALF", 1),
+              x2=pconst("START_CX", -11) + pconst("START_HALF", 1),
+              z2=pconst("START_CZ", -47) + pconst("START_HALF", 1),
+              y=pconst("START_Y", 1), stage="START", checkpoint=0)
+pfinish = dict(x1=pconst("FINISH_CX", -11) - pconst("FINISH_HALF", 1),
+               z1=pconst("FINISH_CZ", -67) - pconst("FINISH_HALF", 1),
+               x2=pconst("FINISH_CX", -11) + pconst("FINISH_HALF", 1),
+               z2=pconst("FINISH_CZ", -67) + pconst("FINISH_HALF", 1),
+               y=pconst("FINISH_Y", 8), stage="FINISH", checkpoint=0)
+psteps = []
+for m in re.finditer(r"new Step\((\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)\)", ptext):
+    idx, x, z, y = m.groups()
+    psteps.append(dict(index=int(idx), x1=int(x), z1=int(z), x2=int(x), z2=int(z),
+                       y=int(y), stage="PRECISION", checkpoint=0))
+
+pseq = [pstart] + psteps + [pfinish]
+print()
+print(f"精准线：{len(psteps)} 块 1×1 平台，{len(psteps) + 1} 跳（含起点到第一块、最后一块到金台）")
+print("序号  平台边界 / 高度                   上升  空档(x,z)")
+pok = True
+pmax_gap = 0
+for i in range(len(pseq) - 1):
+    a, b = pseq[i], pseq[i + 1]
+    rise = b["y"] - a["y"]
+    gx, gz = gap(a, b)
+    pmax_gap = max(pmax_gap, gx, gz)
+    marker = ""
+    if rise > 1:
+        marker += " [上升>1]"
+        pok = False
+    if gx > 3 or gz > 3:
+        marker += " [空档>3]"
+        pok = False
+    print(f"{i:>2}  {fmt(b):<40} {rise:>4}   ({gx},{gz}){marker}")
+
+for i, a in enumerate(pseq):
+    for j, b in enumerate(pseq):
+        if i == j or b["y"] <= a["y"] + 1:
+            continue
+        overlap = not (a["x2"] < b["x1"] or b["x2"] < a["x1"] or a["z2"] < b["z1"] or b["z2"] < a["z1"])
+        if overlap and b["y"] - a["y"] <= 3:
+            print(f"精准线净空警告：{fmt(a)} 上方 {b['y'] - a['y']} 格有 {fmt(b)}")
+            pok = False
+
+for p in pseq:
+    for lx in (-9, 9):
+        for lz in (-65, -47):
+            if p["x1"] <= lx <= p["x2"] and p["z1"] <= lz <= p["z2"]:
+                print(f"精准线塔框冲突：{fmt(p)} 覆盖角柱 ({lx},{lz})")
+                pok = False
+    if p["x1"] < -12 or p["x2"] > 12 or p["z1"] < -68 or p["z2"] > -44:
+        print(f"精准线越界：{fmt(p)}")
+        pok = False
+
+print("精准线结论：" + ("通过几何硬条件" if pok else "存在不可行/冲突点"))
+print(f"精准线最大水平空档：{pmax_gap} 格；最大上升：{max(b['y'] - a['y'] for a, b in zip(pseq, pseq[1:]))} 格")
+if not (ok and pok):
+    raise SystemExit(1)
+

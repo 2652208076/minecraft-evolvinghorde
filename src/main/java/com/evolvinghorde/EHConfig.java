@@ -119,6 +119,9 @@ public final class EHConfig {
     public static final ForgeConfigSpec.IntValue PARK_REWARD;
     public static final ForgeConfigSpec.IntValue PARK_RECORD_BONUS;
     public static final ForgeConfigSpec.IntValue PARK_CLEAR_BONUS;
+    public static final ForgeConfigSpec.IntValue PARK_PRECISION_REWARD;
+    public static final ForgeConfigSpec.IntValue PARK_PRECISION_RECORD_BONUS;
+    public static final ForgeConfigSpec.IntValue PARK_PRECISION_CLEAR_BONUS;
     public static final ForgeConfigSpec.IntValue RANGE_COMBO_WINDOW;
     public static final ForgeConfigSpec.IntValue RANGE_COMBO_MAX;
     public static final ForgeConfigSpec.IntValue MAZE_COOLDOWN;
@@ -283,6 +286,9 @@ public final class EHConfig {
         PARK_REWARD = b.comment("跑酷首次登顶的金币（3 段 14 跳）").defineInRange("parkReward", 40, 0, 500);
         PARK_RECORD_BONUS = b.comment("刷新个人纪录的金币").defineInRange("parkRecordBonus", 20, 0, 500);
         PARK_CLEAR_BONUS = b.comment("没破纪录时每次完赛的金币，给重复挑战一点保底").defineInRange("parkClearBonus", 5, 0, 500);
+        PARK_PRECISION_REWARD = b.comment("精准线首次通关的金币（6 跳 1×1 窄台）").defineInRange("parkPrecisionReward", 25, 0, 500);
+        PARK_PRECISION_RECORD_BONUS = b.comment("精准线刷新个人纪录的金币").defineInRange("parkPrecisionRecordBonus", 10, 0, 500);
+        PARK_PRECISION_CLEAR_BONUS = b.comment("精准线没破纪录时每次完赛的金币").defineInRange("parkPrecisionClearBonus", 3, 0, 500);
         RANGE_COMBO_WINDOW = b.comment("靶场连击的有效间隔（tick）：超过这个时间没命中就断连")
                 .defineInRange("rangeComboWindow", 100, 20, 600);
         RANGE_COMBO_MAX = b.comment("连击最多加多少金币（每次命中固定 1 金币之外再加这么多）")
@@ -596,6 +602,18 @@ public final class EHConfig {
 
     public static int parkClearBonus() {
         return safe(() -> PARK_CLEAR_BONUS.get(), 5);
+    }
+
+    public static int parkPrecisionReward() {
+        return safe(() -> PARK_PRECISION_REWARD.get(), 25);
+    }
+
+    public static int parkPrecisionRecordBonus() {
+        return safe(() -> PARK_PRECISION_RECORD_BONUS.get(), 10);
+    }
+
+    public static int parkPrecisionClearBonus() {
+        return safe(() -> PARK_PRECISION_CLEAR_BONUS.get(), 3);
     }
 
     public static int rangeComboWindow() {

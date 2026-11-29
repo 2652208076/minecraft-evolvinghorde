@@ -2126,12 +2126,13 @@ public final class HubBuilder {
             parkourPlatform(level, o, step);
         }
         parkourFinish(level, o);
+        parkourPrecision(level, o);
 
         // 四角云杉原木做塔框，顶上各压一盏灯：从村里看就是一座有边界的塔。
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
-                int x = sx * (h - 1);
-                int z = cz + sz * (h - 1);
+                int x = sx * 9;
+                int z = cz + sz * 9;
                 for (int y = 1; y <= HubZones.PARK_TOP; y++) {
                     set(level, o, x, y, z, SPRUCE_LOG);
                 }
@@ -2199,6 +2200,56 @@ public final class HubBuilder {
         signPost(level, o, ParkourCourse.FINISH_CX + 2, ParkourCourse.FINISH_Y + 1,
                 ParkourCourse.FINISH_CZ, 0, "跑酷终点", "首次 +" + EHConfig.parkReward(),
                 "纪录 +" + EHConfig.parkRecordBonus(), "普通 +" + EHConfig.parkClearBonus());
+    }
+
+    private static void parkourPrecision(ServerLevel level, BlockPos o) {
+        // 起点 3×3，之后全是 1×1 青色窄台；每块台子下面垫一盏海晶灯，远处也能看清落点。
+        for (int dx = -ParkourPrecision.START_HALF; dx <= ParkourPrecision.START_HALF; dx++) {
+            for (int dz = -ParkourPrecision.START_HALF; dz <= ParkourPrecision.START_HALF; dz++) {
+                set(level, o, ParkourPrecision.START_CX + dx, ParkourPrecision.START_Y,
+                        ParkourPrecision.START_CZ + dz, SPRUCE);
+            }
+        }
+        set(level, o, ParkourPrecision.START_CX, ParkourPrecision.START_Y,
+                ParkourPrecision.START_CZ, LAMP);
+
+        for (ParkourPrecision.Step step : ParkourPrecision.STEPS) {
+            set(level, o, step.x, step.y, step.z, Blocks.CYAN_CONCRETE.defaultBlockState());
+            set(level, o, step.x, step.y - 1, step.z, LAMP);
+        }
+
+        for (int dx = -ParkourPrecision.FINISH_HALF; dx <= ParkourPrecision.FINISH_HALF; dx++) {
+            for (int dz = -ParkourPrecision.FINISH_HALF; dz <= ParkourPrecision.FINISH_HALF; dz++) {
+                set(level, o, ParkourPrecision.FINISH_CX + dx, ParkourPrecision.FINISH_Y,
+                        ParkourPrecision.FINISH_CZ + dz, Blocks.GOLD_BLOCK.defaultBlockState());
+            }
+        }
+        set(level, o, ParkourPrecision.FINISH_CX, ParkourPrecision.FINISH_Y,
+                ParkourPrecision.FINISH_CZ, LAMP);
+        signPost(level, o, ParkourPrecision.FINISH_CX + 1, ParkourPrecision.FINISH_Y + 1,
+                ParkourPrecision.FINISH_CZ, 0, "精准线终点", "6 块 1×1 · 7 跳",
+                "首次 +" + EHConfig.parkPrecisionReward(), "掉下回起点");
+
+        parkourPrecisionGate(level, o);
+    }
+
+    /** 精准线的小门：和标准塔门并排，牌上直接写清“无检查点”。 */
+    private static void parkourPrecisionGate(ServerLevel level, BlockPos o) {
+        int gateZ = ParkourPrecision.START_CZ + ParkourPrecision.START_HALF + 2;
+        for (int y = 1; y <= 3; y++) {
+            set(level, o, -13, y, gateZ, SPRUCE_LOG);
+            set(level, o, -9, y, gateZ, SPRUCE_LOG);
+        }
+        for (int x = -13; x <= -9; x++) {
+            set(level, o, x, 4, gateZ, SPRUCE);
+        }
+        set(level, o, ParkourPrecision.START_CX, 3, gateZ, LANTERN);
+        wallSign(level, o, -12, 4, gateZ + 1, Direction.SOUTH,
+                "精准线", "6 块 1×1 · 7 跳", "无检查点", "掉下回起点");
+        wallSign(level, o, -10, 4, gateZ + 1, Direction.SOUTH,
+                "首次 +" + EHConfig.parkPrecisionReward(),
+                "纪录 +" + EHConfig.parkPrecisionRecordBonus(),
+                "普通完赛 +" + EHConfig.parkPrecisionClearBonus(), "标准塔在东侧");
     }
 
     // ------------------------------------------------------------------

@@ -22,8 +22,8 @@ public final class HubZones {
     public static final int HALL_H = 12;
     /** 1v1 决斗场：东侧，半径读配置 */
     public static final int DUEL_CX = 52;
-    /** 跑酷塔：北侧 */
-    public static final int PARK_HALF = 10;
+    /** 跑酷塔：北侧。横向扩到 25×25，给西侧精准线留位置 */
+    public static final int PARK_HALF = 12;
     public static final int PARK_CZ = -56;
     public static final int PARK_TOP = 16;
     /** 玻璃迷宫：南侧 */
@@ -85,7 +85,8 @@ public final class HubZones {
     }
 
     public static boolean inPark(double x, double z) {
-        return within(parkCenter(), x, z, PARK_HALF + 2);
+        // 圆形判定要比方形建造区多留 4 格：精准线起点/终点在西北角，斜距约 15.6 格。
+        return within(parkCenter(), x, z, PARK_HALF + 4);
     }
 
     public static boolean inMaze(double x, double z) {

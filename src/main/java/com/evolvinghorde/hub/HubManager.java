@@ -293,6 +293,11 @@ public final class HubManager {
     private static final String PARK_CP_SLOT_KEY = "ehParkCpSlot";
     private static final String PARK_FALLS_KEY = "ehParkFalls";
     private static final String PARK_BEST_MS_KEY = "ehParkBestMs";
+    private static final String PARK_PRECISION_BEST_MS_KEY = "ehParkPrecisionBestMs";
+    /** 0=标准塔，1=精准线。只在一次跑酷进行中有效。 */
+    private static final String PARK_TYPE_KEY = "ehParkType";
+    /** 精准线用：本次已经站上过的最高平台脚面（相对原点）。 */
+    private static final String PARK_HIGHEST_FEET_KEY = "ehParkHighestFeet";
     /** 旧版按秒记录的成绩键，只用于赛道换版时判断"要不要提示旧纪录作废"。 */
     private static final String PARK_OLD_BEST_KEY = "ehParkBest";
 
@@ -303,12 +308,17 @@ public final class HubManager {
 
             // 赛道从 6 跳随机塔换成 14 跳固定塔：旧成绩不再有效，避免旧纪录永远打不破。
             if (data.getInt(PARK_COURSE_KEY) != ParkourCourse.VERSION) {
-                boolean hadRecord = data.contains(PARK_BEST_MS_KEY) || data.contains(PARK_OLD_BEST_KEY);
+                boolean hadRecord = data.contains(PARK_BEST_MS_KEY)
+                        || data.contains(PARK_PRECISION_BEST_MS_KEY)
+                        || data.contains(PARK_OLD_BEST_KEY);
                 data.putInt(PARK_COURSE_KEY, ParkourCourse.VERSION);
                 data.putLong(PARK_START_KEY, 0L);
                 data.putInt(PARK_CP_SLOT_KEY, 0);
                 data.putInt(PARK_FALLS_KEY, 0);
+                data.putInt(PARK_TYPE_KEY, 0);
+                data.putInt(PARK_HIGHEST_FEET_KEY, 0);
                 data.remove(PARK_BEST_MS_KEY);
+                data.remove(PARK_PRECISION_BEST_MS_KEY);
                 data.remove(PARK_OLD_BEST_KEY);
                 if (hadRecord) {
                     p.displayClientMessage(Component.literal("跑酷赛道已重修，旧纪录作废"), true);
@@ -322,94 +332,150 @@ public final class HubManager {
                     data.putLong(PARK_START_KEY, 0L);
                     data.putInt(PARK_CP_SLOT_KEY, 0);
                     data.putInt(PARK_FALLS_KEY, 0);
+                    data.putInt(PARK_TYPE_KEY, 0);
+                    data.putInt(PARK_HIGHEST_FEET_KEY, 0);
                     p.displayClientMessage(Component.literal("离开跑酷塔，计时取消"), true);
                 }
                 continue;
             }
 
             if (start == 0L) {
-                // 只有真正站上 5×5 起点台才开始；在塔底随便走一圈不会再误触计时。
-                if (ParkourCourse.onStart(p, origin)) {
+                // 两个起点台各自只认自己的 3×3：在塔底随便走不会误触计时。
+                if (ParkourPrecision.onStart(p, origin)) {
                     data.putLong(PARK_START_KEY, level.getGameTime());
+                    data.putInt(PARK_TYPE_KEY, 1);
+                    data.putInt(PARK_CP_SLOT_KEY, 0);
+                    data.putInt(PARK_FALLS_KEY, 0);
+                    data.putInt(PARK_HIGHEST_FEET_KEY, ParkourPrecision.START_Y + 1);
+                    p.displayClientMessage(Component.literal(
+                            "精准线开始 · 6 块 1×1 · 7 跳 · 无检查点 · 掉下回起点"), true);
+                } else if (ParkourCourse.onStart(p, origin)) {
+                    data.putLong(PARK_START_KEY, level.getGameTime());
+                    data.putInt(PARK_TYPE_KEY, 0);
                     data.putInt(PARK_CP_SLOT_KEY, 0);
                     data.putInt(PARK_FALLS_KEY, 0);
                     p.displayClientMessage(Component.literal(
-                            "跑酷开始 · 3 段 14 跳 · 掉下回段首检查点"), true);
+                            "标准塔开始 · 3 段 14 跳 · 掉下回段首检查点"), true);
                 }
                 continue;
             }
 
-            // 先判终点：必须站在金台上，不能用"爬到 12 格高"混过去。
-            if (ParkourCourse.onFinish(p, origin)) {
-                completeParkour(p, level, data, start);
-                continue;
-            }
-
-            // 检查点只在每段第一块平台记录；记录的是平台中心，不是玩家脚下的边缘。
-            int cpSlot = data.getInt(PARK_CP_SLOT_KEY);
-            int hitSlot = ParkourCourse.checkpointAt(p, origin);
-            if (hitSlot > cpSlot) {
-                data.putInt(PARK_CP_SLOT_KEY, hitSlot);
-                cpSlot = hitSlot;
-                ParkourCourse.Step cp = ParkourCourse.checkpoint(cpSlot);
-                if (cp != null) {
-                    p.displayClientMessage(Component.literal(
-                            "检查点 " + cpSlot + "/" + ParkourCourse.CHECKPOINT_COUNT + " · " + cp.stage.label), true);
-                }
-            }
-
-            ParkourCourse.Step cp = ParkourCourse.checkpoint(cpSlot);
-            double cpFeet = cp == null
-                    ? origin.getY() + ParkourCourse.START_Y + 1.0D
-                    : origin.getY() + cp.feetY();
-            // 掉到地面，或比当前段首低 2 格以上，就回检查点；计时继续。
-            if (p.getY() <= origin.getY() + 1.05D || p.getY() < cpFeet - 2.0D) {
-                int falls = data.getInt(PARK_FALLS_KEY) + 1;
-                data.putInt(PARK_FALLS_KEY, falls);
-                if (cp == null) {
-                    p.teleportTo(level, ParkourCourse.startX(origin), ParkourCourse.startY(origin),
-                            ParkourCourse.startZ(origin), p.getYRot(), p.getXRot());
-                } else {
-                    p.teleportTo(level, ParkourCourse.spawnX(origin, cp), ParkourCourse.spawnY(origin, cp),
-                            ParkourCourse.spawnZ(origin, cp), p.getYRot(), p.getXRot());
-                }
-                p.resetFallDistance();
-                p.setDeltaMovement(0, 0, 0);
-                String where = cp == null ? "起点" : "检查点 " + cpSlot + "/" + ParkourCourse.CHECKPOINT_COUNT;
-                p.displayClientMessage(Component.literal(
-                        "回到" + where + "（计时继续，失误 " + falls + " 次）"), true);
+            if (data.getInt(PARK_TYPE_KEY) == 1) {
+                tickPrecisionParkour(p, level, origin, data, start);
+            } else {
+                tickStandardParkour(p, level, origin, data, start);
             }
         }
     }
 
-    private static void completeParkour(ServerPlayer p, ServerLevel level, CompoundTag data, long start) {
+    private static void tickStandardParkour(ServerPlayer p, ServerLevel level, BlockPos origin,
+                                            CompoundTag data, long start) {
+        // 先判终点：必须站在金台上，不能用"爬到 12 格高"混过去。
+        if (ParkourCourse.onFinish(p, origin)) {
+            completeParkour(p, level, data, start, false);
+            return;
+        }
+
+        // 检查点只在每段第一块平台记录；记录的是平台中心，不是玩家脚下的边缘。
+        int cpSlot = data.getInt(PARK_CP_SLOT_KEY);
+        int hitSlot = ParkourCourse.checkpointAt(p, origin);
+        if (hitSlot > cpSlot) {
+            data.putInt(PARK_CP_SLOT_KEY, hitSlot);
+            cpSlot = hitSlot;
+            ParkourCourse.Step cp = ParkourCourse.checkpoint(cpSlot);
+            if (cp != null) {
+                p.displayClientMessage(Component.literal(
+                        "检查点 " + cpSlot + "/" + ParkourCourse.CHECKPOINT_COUNT + " · " + cp.stage.label), true);
+            }
+        }
+
+        ParkourCourse.Step cp = ParkourCourse.checkpoint(cpSlot);
+        double cpFeet = cp == null
+                ? origin.getY() + ParkourCourse.START_Y + 1.0D
+                : origin.getY() + cp.feetY();
+        // 掉到地面，或比当前段首低 2 格以上，就回检查点；计时继续。
+        if (p.getY() <= origin.getY() + 1.05D || p.getY() < cpFeet - 2.0D) {
+            int falls = data.getInt(PARK_FALLS_KEY) + 1;
+            data.putInt(PARK_FALLS_KEY, falls);
+            if (cp == null) {
+                p.teleportTo(level, ParkourCourse.startX(origin), ParkourCourse.startY(origin),
+                        ParkourCourse.startZ(origin), p.getYRot(), p.getXRot());
+            } else {
+                p.teleportTo(level, ParkourCourse.spawnX(origin, cp), ParkourCourse.spawnY(origin, cp),
+                        ParkourCourse.spawnZ(origin, cp), p.getYRot(), p.getXRot());
+            }
+            p.resetFallDistance();
+            p.setDeltaMovement(0, 0, 0);
+            String where = cp == null ? "起点" : "检查点 " + cpSlot + "/" + ParkourCourse.CHECKPOINT_COUNT;
+            p.displayClientMessage(Component.literal(
+                    "回到" + where + "（计时继续，失误 " + falls + " 次）"), true);
+        }
+    }
+
+    private static void tickPrecisionParkour(ServerPlayer p, ServerLevel level, BlockPos origin,
+                                             CompoundTag data, long start) {
+        if (ParkourPrecision.onFinish(p, origin)) {
+            completeParkour(p, level, data, start, true);
+            return;
+        }
+
+        // 精准线没有检查点。站上新的高台就更新最高脚面，落到更低的台子就整段重来。
+        ParkourPrecision.Step step = ParkourPrecision.stepAt(p, origin);
+        if (step != null) {
+            int highest = data.getInt(PARK_HIGHEST_FEET_KEY);
+            data.putInt(PARK_HIGHEST_FEET_KEY, Math.max(highest, step.feetY()));
+        }
+
+        int highest = data.getInt(PARK_HIGHEST_FEET_KEY);
+        double highestY = origin.getY() + highest;
+        boolean fell = p.getY() <= origin.getY() + 1.05D
+                || (p.onGround() && p.getY() < highestY - 0.5D);
+        if (fell) {
+            int falls = data.getInt(PARK_FALLS_KEY) + 1;
+            data.putInt(PARK_FALLS_KEY, falls);
+            data.putInt(PARK_HIGHEST_FEET_KEY, ParkourPrecision.START_Y + 1);
+            p.teleportTo(level, ParkourPrecision.spawnX(origin), ParkourPrecision.spawnY(origin),
+                    ParkourPrecision.spawnZ(origin), p.getYRot(), p.getXRot());
+            p.resetFallDistance();
+            p.setDeltaMovement(0, 0, 0);
+            p.displayClientMessage(Component.literal(
+                    "回到精准线起点（计时继续，失误 " + falls + " 次）"), true);
+        }
+    }
+
+    private static void completeParkour(ServerPlayer p, ServerLevel level, CompoundTag data,
+                                        long start, boolean precision) {
         long elapsedTicks = Math.max(1L, level.getGameTime() - start);
         long millis = elapsedTicks * 50L;
         int falls = data.getInt(PARK_FALLS_KEY);
-        long best = data.getLong(PARK_BEST_MS_KEY);
+        String bestKey = precision ? PARK_PRECISION_BEST_MS_KEY : PARK_BEST_MS_KEY;
+        long best = data.getLong(bestKey);
         int reward;
         String tag;
+        String course = precision ? "精准线" : "跑酷";
         if (best <= 0L) {
-            reward = EHConfig.parkReward();
-            data.putLong(PARK_BEST_MS_KEY, millis);
-            tag = "首次登顶";
+            reward = precision ? EHConfig.parkPrecisionReward() : EHConfig.parkReward();
+            data.putLong(bestKey, millis);
+            tag = course + "首次" + (precision ? "通关" : "登顶");
         } else if (millis < best) {
-            reward = EHConfig.parkRecordBonus();
-            data.putLong(PARK_BEST_MS_KEY, millis);
-            tag = "新纪录（原 " + ParkourCourse.formatTime(best) + " 秒）";
+            reward = precision ? EHConfig.parkPrecisionRecordBonus() : EHConfig.parkRecordBonus();
+            data.putLong(bestKey, millis);
+            tag = course + "新纪录（原 " + ParkourCourse.formatTime(best) + " 秒）";
         } else {
-            reward = EHConfig.parkClearBonus();
-            tag = "普通完赛（最好 " + ParkourCourse.formatTime(best) + " 秒）";
+            reward = precision ? EHConfig.parkPrecisionClearBonus() : EHConfig.parkClearBonus();
+            tag = course + "完赛（最好 " + ParkourCourse.formatTime(best) + " 秒）";
         }
 
         data.putLong(PARK_START_KEY, 0L);
         data.putInt(PARK_CP_SLOT_KEY, 0);
         data.putInt(PARK_FALLS_KEY, 0);
+        data.putInt(PARK_TYPE_KEY, 0);
+        data.putInt(PARK_HIGHEST_FEET_KEY, 0);
 
         String fault = falls == 0 ? "无失误" : "失误 " + falls + " 次";
         String time = ParkourCourse.formatTime(millis);
         p.displayClientMessage(Component.literal(
-                "跑酷完成 " + time + " 秒 · " + fault + " · " + tag
+                course + "完成 " + time + " 秒 · " + fault + " · " + tag
                         + (reward > 0 ? " +" + reward + " 金币" : "")), true);
         if (reward > 0) {
             ArenaManager.credit(p, reward, false);
@@ -418,11 +484,15 @@ public final class HubManager {
 
     /** 供 /ehhub info 显示；换赛道版本后旧成绩直接视为没有。 */
     public static long parkourBestMillis(ServerPlayer player) {
+        return parkourBestMillis(player, false);
+    }
+
+    public static long parkourBestMillis(ServerPlayer player, boolean precision) {
         CompoundTag data = player.getPersistentData();
         if (data.getInt(PARK_COURSE_KEY) != ParkourCourse.VERSION) {
             return 0L;
         }
-        return data.getLong(PARK_BEST_MS_KEY);
+        return data.getLong(precision ? PARK_PRECISION_BEST_MS_KEY : PARK_BEST_MS_KEY);
     }
 
     // ------------------------------------------------------------------

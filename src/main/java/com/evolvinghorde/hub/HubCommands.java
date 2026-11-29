@@ -107,9 +107,8 @@ public final class HubCommands {
         }
         HubBuilder.parkour(level, hub.origin());
         source.sendSuccess(() -> Component.literal(
-                "跑酷塔已重修：3 段 14 跳，段首检查点，终点金台结算；首次 +"
-                        + EHConfig.parkReward() + "，破纪录 +" + EHConfig.parkRecordBonus()
-                        + "，普通完赛 +" + EHConfig.parkClearBonus()), true);
+                "跑酷区已重铺：标准塔 3 段 14 跳（段首检查点）+ 西侧精准线 6 块 1×1（7 跳，无检查点）；标准首次 +"
+                        + EHConfig.parkReward() + "，精准首次 +" + EHConfig.parkPrecisionReward()), true);
         return 1;
     }
 
@@ -179,7 +178,10 @@ public final class HubCommands {
             ArenaData arena = ArenaData.get(level);
             sb.append("金币 ").append(arena.coins(player)).append("，决斗等级 ").append(HubManager.duelLevel(player)).append("\n");
             long parkMs = HubManager.parkourBestMillis(player);
-            sb.append("跑酷最佳 ").append(parkMs > 0 ? ParkourCourse.formatTime(parkMs) + " 秒" : "暂无").append("\n");
+            long precisionMs = HubManager.parkourBestMillis(player, true);
+            sb.append("标准塔最佳 ").append(parkMs > 0 ? ParkourCourse.formatTime(parkMs) + " 秒" : "暂无")
+                    .append("，精准线最佳 ").append(precisionMs > 0 ? ParkourCourse.formatTime(precisionMs) + " 秒" : "暂无")
+                    .append("\n");
             for (String attr : Perks.ATTRS) {
                 sb.append(Perks.name(attr)).append(" ").append(Perks.level(player, attr))
                         .append("/").append(Perks.maxLevel(attr)).append("  ");
