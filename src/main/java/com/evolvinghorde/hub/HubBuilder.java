@@ -348,6 +348,8 @@ public final class HubBuilder {
         villageGreen(level, o, 30, -16);
         villageNoticeBoard(level, o, -8, -25);
         villageStreetLamps(level, o);
+        // 村庄 2.5：西南角先落一处西郊农庄，作为第一块正式扩建区
+        villageOutskirts(level, o);
         villageDetails(level, o);
         // 门楼脚下的花箱，给石砖路加一点颜色
         set(level, o, -4, 1, -20, POTTED_POPPY);
@@ -1374,6 +1376,84 @@ public final class HubBuilder {
         signPost(level, o, cx - 6, 1, cz, 0, "村中民兵所", "守卫 · 装备");
     }
 
+    /** 村庄 2.5：从南街西口接一条土路，通到西南角的西郊农庄。 */
+    private static void villageOutskirts(ServerLevel level, BlockPos o) {
+        // 避开迷宫和池塘，从南街 x=-33 一路向南，再折向西
+        for (int z = 35; z <= 54; z++) {
+            set(level, o, -33, 0, z, DIRT_PATH);
+        }
+        for (int x = -46; x <= -33; x++) {
+            set(level, o, x, 0, 54, DIRT_PATH);
+        }
+        villageWestFarm(level, o, -54, 54);
+    }
+
+    /** 西郊农庄：17×15 围栏地块，九格谷仓、麦田、稻草人、堆肥桶和角灯。 */
+    private static void villageWestFarm(ServerLevel level, BlockPos o, int cx, int cz) {
+        int hx = 8;
+        int hz = 7;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                set(level, o, cx + dx, 0, cz + dz, GRASS);
+            }
+        }
+        // 东侧栅栏门正对南街来的土路
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                boolean edge = Math.abs(dx) == hx || Math.abs(dz) == hz;
+                if (!edge) {
+                    continue;
+                }
+                if (dx == hx && dz == 0) {
+                    set(level, o, cx + dx, 0, cz, DIRT_PATH);
+                    set(level, o, cx + dx, 1, cz, Blocks.OAK_FENCE_GATE.defaultBlockState());
+                } else {
+                    set(level, o, cx + dx, 1, cz + dz, FENCE);
+                }
+            }
+        }
+        // 谷仓：9×9 木石外壳，门朝东，五层深橡木阶梯屋顶
+        shopShell(level, o, cx, cz, Direction.EAST, OAK_PLANK, DARK_OAK_PLANK,
+                DARK_OAK_STAIRS, OAK_PLANK, 3);
+        // 从东门到谷仓门口的短土路
+        for (int x = cx + 4; x <= cx + 8; x++) {
+            set(level, o, x, 0, cz, DIRT_PATH);
+        }
+        set(level, o, cx - 3, 1, cz - 3, HAY);
+        set(level, o, cx - 3, 2, cz - 3, HAY);
+        set(level, o, cx + 3, 1, cz + 2, BARREL);
+        set(level, o, cx + 2, 1, cz + 2, BARREL);
+        set(level, o, cx + 3, 1, cz - 2, CHEST);
+        set(level, o, cx - 3, 1, cz + 2, CRAFTING);
+        set(level, o, cx - 2, 1, cz + 2, SMOKER);
+        // 麦田：三格宽，中央一格水，周围成熟小麦
+        for (int x = cx - 7; x <= cx - 5; x++) {
+            for (int z = cz - 4; z <= cz + 4; z++) {
+                if (x == cx - 6 && z == cz) {
+                    set(level, o, x, 0, z, WATER);
+                } else {
+                    set(level, o, x, 0, z, FARMLAND);
+                    set(level, o, x, 1, z, WHEAT);
+                }
+            }
+        }
+        // 稻草人、草垛、堆肥桶
+        set(level, o, cx - 6, 1, cz - 6, FENCE);
+        set(level, o, cx - 6, 2, cz - 6, HAY);
+        set(level, o, cx - 6, 3, cz - 6, Blocks.CARVED_PUMPKIN.defaultBlockState());
+        set(level, o, cx - 3, 1, cz + 5, HAY);
+        set(level, o, cx - 3, 2, cz + 5, HAY);
+        set(level, o, cx + 5, 1, cz + 5, COMPOSTER);
+        // 四角木柱挂灯
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                set(level, o, cx + sx * hx, 2, cz + sz * hz, FENCE);
+                set(level, o, cx + sx * hx, 3, cz + sz * hz, LANTERN);
+            }
+        }
+        signPost(level, o, cx + hx + 1, 1, cz + 3, 8, "西郊农庄", "麦田 · 谷仓");
+    }
+
     /** 东侧蜂场：围栏、蜂箱、花圃和一张小长椅，给村子添点活气。 */
     private static void villageApiary(ServerLevel level, BlockPos o, int cx, int cz) {
         int hx = 3;
@@ -1503,8 +1583,9 @@ public final class HubBuilder {
     }
 
     /** 村庄 2.2 的活物：八个有职业的村民和牧场里的牛羊鸡。 */
-    private static void villageLife(ServerLevel level, BlockPos o) {        AABB area = new AABB(o.getX() - 60, o.getY() - 6, o.getZ() - 60,
-                o.getX() + 60, o.getY() + 30, o.getZ() + 60);
+    private static void villageLife(ServerLevel level, BlockPos o) {
+        AABB area = new AABB(o.getX() - 70, o.getY() - 6, o.getZ() - 70,
+                o.getX() + 70, o.getY() + 30, o.getZ() + 70);
         for (Villager v : level.getEntitiesOfClass(Villager.class, area)) {
             if (v.getPersistentData().getBoolean(VILLAGE_MOB_TAG)) {
                 v.discard();
@@ -1523,6 +1604,7 @@ public final class HubBuilder {
         spawnVillager(level, o, 12, 40, 1, "屠夫·快刀", VillagerProfession.BUTCHER);
         spawnVillager(level, o, -26, -40, 1, "教士·白袍", VillagerProfession.CLERIC);
         spawnVillager(level, o, 4, -13, 1, "制图师·罗盘", VillagerProfession.CARTOGRAPHER);
+        spawnVillager(level, o, -54, 59, 1, "农夫·麦垛", VillagerProfession.FARMER);
         spawnAnimal(level, o, new Cow(EntityType.COW, level), 9, 39);
         spawnAnimal(level, o, new Cow(EntityType.COW, level), 15, 39);
         spawnAnimal(level, o, new Sheep(EntityType.SHEEP, level), 9, 42);
@@ -1530,6 +1612,7 @@ public final class HubBuilder {
         spawnAnimal(level, o, new Sheep(EntityType.SHEEP, level), 15, 42);
         spawnAnimal(level, o, new Chicken(EntityType.CHICKEN, level), 10, 38);
         spawnAnimal(level, o, new Chicken(EntityType.CHICKEN, level), 14, 38);
+        spawnAnimal(level, o, new Cow(EntityType.COW, level), -57, 60);
     }
 
     private static void spawnVillager(ServerLevel level, BlockPos o, int dx, int dz, int dy,
@@ -1769,6 +1852,13 @@ public final class HubBuilder {
         if (Math.abs(dx - 48) <= 8 && Math.abs(dz - 48) <= 4) {
             return C_YELLOW;
         }
+        // 西南角西郊农庄：谷仓棕色，麦田黄绿色
+        if (dx >= -62 && dx <= -46 && dz >= 47 && dz <= 61) {
+            if (dx >= -58 && dx <= -50 && dz >= 50 && dz <= 58) {
+                return C_BROWN;
+            }
+            return C_LIME;
+        }
         // 新增的村庄生活设施
         if (dx >= -40 && dx <= -32 && dz >= 22 && dz <= 30) {
             return C_YELLOW;
@@ -1909,6 +1999,8 @@ public final class HubBuilder {
                 }
             }
         }
+        // 北墙西侧的传送牌：右键直接去村里主要位置
+        VillageTeleport.build(level, o);
     }
 
     // ------------------------------------------------------------------
