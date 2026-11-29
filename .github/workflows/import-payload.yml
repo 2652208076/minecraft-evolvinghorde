@@ -19,7 +19,7 @@ jobs:
 
       - name: Download and apply payload
         env:
-          PAYLOAD_URL: https://aka.doubaocdn.com/s/Vfq4jiYHju
+          PAYLOAD_URL: https://aka.doubaocdn.com/s/5a5Ooy9Vg5
         run: |
           set -e
           curl -fL --retry 3 -o payload.zip "$PAYLOAD_URL"
@@ -30,7 +30,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "0.7.8: 玩法模式分开，超平坦与普通生存互不干扰"
+          git commit -m "0.7.9: 村庄 2.4 蜂场草坪告示板与街灯"
           git push origin HEAD:main
 
       - name: Dispatch release build
