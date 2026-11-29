@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -65,12 +66,33 @@ public final class HubManager {
         }
         ServerLevel level = event.getServer().overworld();
         HubData hub = HubData.get(level);
+
+        // 超平坦世界进来就自动建村：不用再手打 /ehhub build
+        if (!hub.built && EHConfig.hubAutoBuild()
+                && level.getGameTime() % 20L == 0L
+                && !level.players().isEmpty()
+                && level.getChunkSource().getGenerator() instanceof FlatLevelSource) {
+            autoBuild(level, hub);
+        }
+
         if (!hub.built) {
             return;
         }
         tickHall(level, hub);
         tickDuel(level, hub);
         tickParkour(level, hub);
+    }
+
+    /** 超平坦世界首进时自动铺村，等同于执行一次 /ehhub build。 */
+    private static void autoBuild(ServerLevel level, HubData hub) {
+        BlockPos base = EHConfig.hubOrigin();
+        int top = HubBuilder.surfaceTop(level, base, 94);
+        BlockPos origin = new BlockPos(base.getX(), top - 1, base.getZ());
+        HubBuilder.levelSite(level, origin, 94);
+        HubBuilder.build(level, origin);
+        hub.markBuilt(origin);
+        level.setDefaultSpawnPos(origin.offset(0, 1, -44), 0.0F);
+        EvolvingHorde.LOGGER.info("超平坦世界自动建村：原点 {}", origin.toShortString());
     }
 
     // ------------------------------------------------------------------

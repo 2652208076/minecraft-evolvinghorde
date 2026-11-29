@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Random;
 
@@ -462,6 +463,52 @@ public final class HubBuilder {
                 if (state.isAir()) {
                     level.setBlock(p, DIRT, 3);
                     level.setBlock(p.above(), GRASS, 3);
+                }
+            }
+        }
+    }
+
+    /**
+     * 自适应选址：扫描场地范围内最高的地形点，把村落架在它上方一格。
+     * 山、树、水面都能直接吃下去，不用玩家自己找平地。
+     */
+    public static BlockPos chooseOrigin(ServerLevel level, BlockPos center, int radius) {
+        return new BlockPos(center.getX(), surfaceTop(level, center, radius) + 1, center.getZ());
+    }
+
+    /** 场地范围内的最高地表（返回的是最高实体方块上方那一格，和 heightmap 一致）。 */
+    public static int surfaceTop(ServerLevel level, BlockPos center, int radius) {
+        int top = level.getMinBuildHeight();
+        for (int dx = -radius; dx <= radius; dx += 2) {
+            for (int dz = -radius; dz <= radius; dz += 2) {
+                top = Math.max(top, level.getHeight(Heightmap.Types.WORLD_SURFACE,
+                        center.getX() + dx, center.getZ() + dz));
+            }
+        }
+        return top;
+    }
+
+    /**
+     * 在任意地形上铺一块完整平台：表面一层草，下面 8 层土，
+     * 并把这一列地面以上的方块全部清掉（树、山体、悬空建筑都算）。
+     * 逐列按高度图清，平地几乎零开销，山地只清真正高出来的部分。
+     */
+    public static void levelSite(ServerLevel level, BlockPos origin, int radius) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int x = origin.getX() + dx;
+                int z = origin.getZ() + dz;
+                for (int dy = -8; dy <= 0; dy++) {
+                    p.set(x, origin.getY() + dy, z);
+                    level.setBlock(p, dy == 0 ? GRASS : DIRT, 2);
+                }
+                int colTop = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                for (int y = origin.getY() + 1; y <= colTop; y++) {
+                    p.set(x, y, z);
+                    if (!level.getBlockState(p).isAir()) {
+                        level.setBlock(p, AIR, 2);
+                    }
                 }
             }
         }

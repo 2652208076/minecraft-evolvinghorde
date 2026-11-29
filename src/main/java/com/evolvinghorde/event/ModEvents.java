@@ -47,6 +47,10 @@ public final class ModEvents {
         if (!EHConfig.replaceVanilla()) {
             return;
         }
+        // 村落模式默认全局禁自然刷怪：这里直接不接替，避免“取消原僵尸 -> 下一 tick 又补一只”
+        if (EHConfig.hubEnabled() && EHConfig.hubNoNaturalSpawn()) {
+            return;
+        }
         Entity entity = event.getEntity();
         if (entity instanceof EvolvingZombie || !(entity instanceof Zombie)) {
             return;

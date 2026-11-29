@@ -34,7 +34,6 @@ public final class HubCommands {
         CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
         d.register(Commands.literal("ehhub")
                 .then(Commands.literal("build")
-                        .requires(src -> src.hasPermission(2))
                         .executes(ctx -> build(ctx.getSource())))
                 .then(Commands.literal("hall")
                         .requires(src -> src.hasPermission(2))
@@ -61,14 +60,19 @@ public final class HubCommands {
 
     private static int build(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
-        BlockPos origin = EHConfig.hubOrigin();
+        ServerPlayer player = source.getPlayer();
+        // 以玩家脚下那一格为村落地面；范围内更高的山体、树冠会被整片清掉
+        BlockPos center = player != null ? player.blockPosition().below() : EHConfig.hubOrigin();
+        int top = HubBuilder.surfaceTop(level, center, 94);
+        BlockPos origin = new BlockPos(center.getX(), center.getY(), center.getZ());
+        int cleared = Math.max(0, top - origin.getY());
         HubData hub = HubData.get(level);
-        HubBuilder.patchGround(level, origin, 72, 72);
+        HubBuilder.levelSite(level, origin, 94);
         HubBuilder.build(level, origin);
         hub.markBuilt(origin);
         level.setDefaultSpawnPos(origin.offset(0, 1, -44), 0.0F);
         source.sendSuccess(() -> Component.literal("村落已铺好：原点 " + origin.toShortString()
-                + "，出生点移到村门内侧"), true);
+                + "，范围内高出地面 " + cleared + " 格的地形已清空，出生点移到村门内侧"), true);
         return 1;
     }
 

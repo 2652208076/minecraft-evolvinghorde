@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "1.5.0",
+  "versionId": "1.6.0",
   "name": "决斗场",
-  "summary": "进化尸群 · 村落整合包：超平坦世界里长出一座竞技村落。内置 TaCZ 枪械、Oculus + Embeddium 光影前置与 Complementary Reimagined 光影；决斗场连胜/倒计时、跑酷检查点、迷宫随机宝箱、靶场连击。",
+  "summary": "进化尸群 · 村落整合包：超平坦世界自动长出竞技村落，非超平坦一条 /ehhub build 就地削山建村；场内只出进化僵尸。内置 TaCZ 枪械、Oculus + Embeddium 与 Complementary Reimagined 光影。",
   "files": [
     {
       "path": "mods/tacz-forge-1.20.1-1.2.0-hotfix.jar",

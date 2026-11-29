@@ -3,11 +3,16 @@ package com.evolvinghorde.hub;
 import com.evolvinghorde.EHConfig;
 import com.evolvinghorde.EvolvingHorde;
 import com.evolvinghorde.arena.ArenaSpawnGuard;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -50,8 +55,40 @@ public final class HubSpawnGate {
             event.setCanceled(true);
             return;
         }
-        if (entity instanceof Monster) {
+        if (entity instanceof Enemy) {
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * 兜底清理：有些怪是区块生成/读档阶段直接塞进世界的，走不到 EntityJoinLevelEvent。
+     * 每 5 秒扫一次村落范围，把没有场地标记的怪直接移除。
+     */
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!EHConfig.hubEnabled() || !EHConfig.hubNoNaturalSpawn()) {
+            return;
+        }
+        MinecraftServer server = event.getServer();
+        ServerLevel level = server.overworld();
+        if (level == null || level.getGameTime() % 100L != 0L) {
+            return;
+        }
+        BlockPos o = EHConfig.hubOrigin();
+        AABB box = new AABB(o.getX() - 160.0D, o.getY() - 64.0D, o.getZ() - 160.0D,
+                o.getX() + 160.0D, o.getY() + 200.0D, o.getZ() + 160.0D);
+        for (Mob m : level.getEntitiesOfClass(Mob.class, box)) {
+            if (!(m instanceof Enemy)) {
+                continue;
+            }
+            if (m.getPersistentData().getBoolean(HubManager.TAG_SPAWNED)
+                    || m.getPersistentData().getBoolean(ArenaSpawnGuard.ARENA_TAG)) {
+                continue;
+            }
+            m.discard();
         }
     }
 }
