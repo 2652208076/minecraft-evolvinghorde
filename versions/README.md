@@ -18,6 +18,13 @@ Minecraft 1.20.1 · Forge 47.3.0
 2. 新建超平坦世界，进游戏后执行 `/ehhub build`。
 3. 主厅领新手礼包，K 键开商店。
 
+## 手机版（安卓 Java）
+
+- 包：`duel-arena-1.5.0-Mobile.zip`，只含模组本体 + TaCZ 枪械，不带光影。
+- PojavLauncher：解压后把 `mods/` 里两个 jar 放进 `.minecraft/mods`，用 Forge 47.3.0 启动。
+- FoldCraftLauncher：新建 1.20.1 Forge 实例，把两个 jar 放进该实例 `mods/`，或用“导入整合包”选中本压缩包。
+- 建议渲染距离 5–6、模拟距离 4、关 Fancy；卡顿就把 TaCZ 移走，只留模组本体。
+
 ## 版本
 
 - 模组：EvolvingHorde 0.6.3
