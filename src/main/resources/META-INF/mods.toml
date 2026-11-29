@@ -12,6 +12,27 @@ description='''
 每条命在战斗中用策略梯度自我强化，死亡时把学到的权重写回世界基因池，下一代按适应度选择、交叉、变异。
 能力（爬梯子/开门/挖墙/日行/穿装备）也是基因，靠代数斜坡逐代兑现。
 含进化 HUD（按 I）与决斗场（金币 / 商店 / 计分板，按 B 开商店）。
+
+村落实用命令（聊天栏直接输入）：
+/ehhub build —— 以你脚下为原点建/重铺整村：彩色阶梯小屋、门楼、集市摊、2×2 地图墙、主厅、训练场、决斗场、跑酷、迷宫、靶场
+/ehhub maze —— 只重铺 27×27 单路径迷宫（入口朝村，老存档换迷宫用这个）
+/ehhub info —— 查看村落状态、原点、金币、决斗等级、属性与已学技能
+/ehhub hall <1-5> —— 切换训练场五档难度（需要 OP）
+/ehhub buy <health|damage|armor|speed|lifesteal|coin> —— 用金币买一项成长属性
+/ehhub skill <dash|guard|heal|slam> —— 解锁主动技能（冲刺/格挡/治疗/震地）
+/ehhub equip <1-4> <技能名> —— 把已学技能装到 1~4 号槽
+/ehhub gun —— 领取枪械与弹药（需要 OP；没装 TaCZ 时只提示）
+
+进化系统命令：
+/evolvinghorde stats —— 查看当前基因池、代数与适应度概况
+/evolvinghorde top [1-20] —— 查看适应度排行，默认前 5
+/evolvinghorde spawn <1-32> —— 在身边生成指定数量的进化僵尸，测试用
+/evolvinghorde reset —— 清空基因池，从第 0 代重新开始
+/evolvinghorde arena build —— 在当前位置重建旧版决斗场
+/evolvinghorde arena start —— 旧版决斗场开波
+/evolvinghorde arena stop —— 旧版决斗场暂停
+
+按键：I 切 HUD，B 开商店，F/G 放技能 1/2。
 '''
 
 [[dependencies.evolvinghorde]]

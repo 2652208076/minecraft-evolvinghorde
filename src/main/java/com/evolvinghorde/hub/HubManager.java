@@ -85,7 +85,7 @@ public final class HubManager {
         tickParkour(level, hub);
     }
 
-    /** 默认常驻白天：锁定正午，并关闭原版昼夜循环；配置里可关。 */
+    /** 默认常驻白天：锁定白天并关闭原版昼夜循环；每 10 秒才检查一次，白天不反复发包。 */
     private static void enforceDaylight(ServerLevel level) {
         if (!EHConfig.hubAlwaysDay()) {
             return;
@@ -94,10 +94,12 @@ public final class HubManager {
         if (rules.getBoolean(GameRules.RULE_DAYLIGHT)) {
             rules.getRule(GameRules.RULE_DAYLIGHT).set(false, level.getServer());
         }
-        // 每秒校正一次，睡觉/命令改时间后也会被拉回正午
-        if (level.getGameTime() % 20L == 0L
-                && level.getDayTime() % 24000L != 6000L) {
-            level.setDayTime(6000L);
+        // 只在黄昏/夜里拉回清晨；白天（1000~12000）保持原样，不再逐秒校正
+        if (level.getGameTime() % 200L == 0L) {
+            long timeOfDay = level.getDayTime() % 24000L;
+            if (timeOfDay < 1000L || timeOfDay >= 12000L) {
+                level.setDayTime(1000L);
+            }
         }
     }
 
