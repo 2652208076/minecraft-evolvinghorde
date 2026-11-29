@@ -32,16 +32,6 @@ jobs:
         run: |
           set -e
           TAG=archive-1.4.0
-          cat > notes.md <<'EOF'
-          # 归档 · 整合包 1.4.0 / 模组 0.6.6–0.6.7
-
-          历史版本留档，当前版本请看 latest Release。
-
-          - `duel-arena-1.4.0-PCL.zip`：1.4.0 离线直装包
-          - `duel-arena-1.4.0.mrpack`：1.4.0 Modrinth 包
-          - `evolvinghorde-0.6.6.jar` / `evolvinghorde-0.6.7.jar`：中间热修版
-          - `EvolvingHorde-0.2.0/0.3.0/0.4.0-source.zip`：早期源码留档
-          EOF
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "归档 · 1.4.0 / 0.6.6–0.6.7" --notes-file notes.md
+          printf '%s\n' '# 归档 · 整合包 1.4.0 / 模组 0.6.6–0.6.7' '' '历史版本留档，当前版本请看 latest Release。' '' '- duel-arena-1.4.0-PCL.zip：1.4.0 离线直装包' '- duel-arena-1.4.0.mrpack：1.4.0 Modrinth 包' '- evolvinghorde-0.6.6.jar / 0.6.7.jar：中间热修版' '- EvolvingHorde-0.2.0/0.3.0/0.4.0-source.zip：早期源码留档' > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "release exists"; else gh release create "$TAG" --title "归档 · 1.4.0 / 0.6.6–0.6.7" --notes-file notes.md; fi
           gh release upload "$TAG" duel-arena-1.4.0-PCL.zip duel-arena-1.4.0.mrpack evolvinghorde-0.6.6.jar evolvinghorde-0.6.7.jar EvolvingHorde-0.2.0-source.zip EvolvingHorde-0.3.0-source.zip EvolvingHorde-0.4.0-source.zip --clobber
