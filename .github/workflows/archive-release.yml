@@ -17,13 +17,9 @@ jobs:
       - name: Download archived assets
         run: |
           set -e
-          curl -fL --retry 3 -o duel-arena-1.4.0-PCL.zip "https://aka.doubaocdn.com/s/jqrhKsid5m"
-          curl -fL --retry 3 -o duel-arena-1.4.0.mrpack "https://aka.doubaocdn.com/s/X8GVOgR9uv"
-          curl -fL --retry 3 -o evolvinghorde-0.6.6.jar "https://aka.doubaocdn.com/s/tMdVcVobQv"
-          curl -fL --retry 3 -o evolvinghorde-0.6.7.jar "https://aka.doubaocdn.com/s/1LFUhgiuU8"
-          curl -fL --retry 3 -o EvolvingHorde-0.2.0-source.zip "https://aka.doubaocdn.com/s/ZlOUQVtXj6"
-          curl -fL --retry 3 -o EvolvingHorde-0.3.0-source.zip "https://aka.doubaocdn.com/s/Qa8FURuHEr"
-          curl -fL --retry 3 -o EvolvingHorde-0.4.0-source.zip "https://aka.doubaocdn.com/s/DlfBJAcaoa"
+          curl -fL --retry 3 -o bundle.zip "https://aka.doubaocdn.com/s/3bnGVXuJE7"
+          unzip -o bundle.zip
+          rm -f bundle.zip
           ls -lh *.zip *.mrpack *.jar
 
       - name: Create or update archive release
