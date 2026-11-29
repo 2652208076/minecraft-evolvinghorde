@@ -85,8 +85,8 @@ public final class HubZones {
     }
 
     public static boolean inPark(double x, double z) {
-        // 圆形判定要比方形建造区多留 4 格：精准线起点/终点在西北角，斜距约 15.6 格。
-        return within(parkCenter(), x, z, PARK_HALF + 4);
+        // 圆形判定要覆盖精准线终点 3×3 的西北角（斜距约 17 格），否则站到金台角落会误判离开。
+        return within(parkCenter(), x, z, PARK_HALF + 6);
     }
 
     public static boolean inMaze(double x, double z) {
