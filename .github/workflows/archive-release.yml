@@ -1,0 +1,47 @@
+name: Archive release
+
+on:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    if: contains(github.event.head_commit.message, '[archive-release]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download archived assets
+        run: |
+          set -e
+          curl -fL --retry 3 -o duel-arena-1.4.0-PCL.zip "https://aka.doubaocdn.com/s/jqrhKsid5m"
+          curl -fL --retry 3 -o duel-arena-1.4.0.mrpack "https://aka.doubaocdn.com/s/X8GVOgR9uv"
+          curl -fL --retry 3 -o evolvinghorde-0.6.6.jar "https://aka.doubaocdn.com/s/tMdVcVobQv"
+          curl -fL --retry 3 -o evolvinghorde-0.6.7.jar "https://aka.doubaocdn.com/s/1LFUhgiuU8"
+          curl -fL --retry 3 -o EvolvingHorde-0.2.0-source.zip "https://aka.doubaocdn.com/s/ZlOUQVtXj6"
+          curl -fL --retry 3 -o EvolvingHorde-0.3.0-source.zip "https://aka.doubaocdn.com/s/Qa8FURuHEr"
+          curl -fL --retry 3 -o EvolvingHorde-0.4.0-source.zip "https://aka.doubaocdn.com/s/DlfBJAcaoa"
+          ls -lh *.zip *.mrpack *.jar
+
+      - name: Create or update archive release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=archive-1.4.0
+          cat > notes.md <<'EOF'
+          # 归档 · 整合包 1.4.0 / 模组 0.6.6–0.6.7
+
+          历史版本留档，当前版本请看 latest Release。
+
+          - `duel-arena-1.4.0-PCL.zip`：1.4.0 离线直装包
+          - `duel-arena-1.4.0.mrpack`：1.4.0 Modrinth 包
+          - `evolvinghorde-0.6.6.jar` / `evolvinghorde-0.6.7.jar`：中间热修版
+          - `EvolvingHorde-0.2.0/0.3.0/0.4.0-source.zip`：早期源码留档
+          EOF
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "归档 · 1.4.0 / 0.6.6–0.6.7" --notes-file notes.md
+          gh release upload "$TAG" duel-arena-1.4.0-PCL.zip duel-arena-1.4.0.mrpack evolvinghorde-0.6.6.jar evolvinghorde-0.6.7.jar EvolvingHorde-0.2.0-source.zip EvolvingHorde-0.3.0-source.zip EvolvingHorde-0.4.0-source.zip --clobber
