@@ -19,7 +19,7 @@ jobs:
 
       - name: Download and apply payload
         env:
-          PAYLOAD_URL: https://aka.doubaocdn.com/s/7LRiFoXh2m
+          PAYLOAD_URL: https://aka.doubaocdn.com/s/U5qfcXsna4
         run: |
           set -e
           curl -fL --retry 3 -o payload.zip "$PAYLOAD_URL"
@@ -30,7 +30,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "0.7.10: 修正西郊农庄路径避开池塘长椅"
+          git commit -m "0.7.11: 跑酷塔 3 段 14 跳、段首检查点与奖励重修"
           git push origin HEAD:main
 
       - name: Dispatch release build
