@@ -109,24 +109,24 @@ jobs:
           cp "build/libs/evolvinghorde-$VER.jar" mobile_build/mods/
           cp pcl_build/overrides/mods/tacz-forge-1.20.1-1.2.0-hotfix.jar mobile_build/mods/
 
-          cat > mobile_build/README.txt <<'TXT'
+          cat > mobile_build/README.txt <<TXT
           决斗场 · 手机版（安卓 Java 版）
           Minecraft 1.20.1 + Forge 47.3.0
 
           包里有什么
-          - mods/evolvinghorde-0.6.3.jar  进化尸群本体
+          - mods/evolvinghorde-$VER.jar  进化尸群本体
           - mods/tacz-forge-1.20.1-1.2.0-hotfix.jar  枪械（TaCZ）
           - 不含光影。手机开光影基本卡死，故不提供 Oculus 与 Complementary。
 
           PojavLauncher 安装
           1. 装好 1.20.1 + Forge 47.3.0 实例，先启动一次到标题界面再退出。
           2. 把 mods 里两个 jar 复制到 .minecraft/mods（Pojav 的实例目录）。
-          3. 重新启动，进超平坦世界，执行 /ehhub build。
+          3. 重新启动，进世界后站好位置执行 /ehhub build（超平坦会自动建村）。
 
           FoldCraftLauncher（FCL）安装
           1. 新建 1.20.1 Forge 47.3.0 实例。
           2. 把两个 jar 放进该实例的 mods 目录（或用 FCL 的“导入整合包”选中本压缩包）。
-          3. 启动后进超平坦世界，执行 /ehhub build。
+          3. 启动后进世界，站好位置执行 /ehhub build（超平坦会自动建村）。
 
           手机设置建议
           - 渲染距离 5~6，模拟距离 4，图形 Fancy 关，垂直同步关。
