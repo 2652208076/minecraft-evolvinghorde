@@ -146,6 +146,8 @@ public final class HubBuilder {
     private static final BlockState WHITE_CONCRETE = Blocks.WHITE_CONCRETE.defaultBlockState();
     private static final BlockState BLACK_CONCRETE = Blocks.BLACK_CONCRETE.defaultBlockState();
     private static final BlockState LILY_PAD = Blocks.LILY_PAD.defaultBlockState();
+    private static final BlockState LECTERN = Blocks.LECTERN.defaultBlockState();
+    private static final BlockState CARTOGRAPHY = Blocks.CARTOGRAPHY_TABLE.defaultBlockState();
 
     private static final byte C_GRASS = MapColor.GRASS.getPackedId(MapColor.Brightness.NORMAL);
     private static final byte C_ROAD = MapColor.STONE.getPackedId(MapColor.Brightness.NORMAL);
@@ -290,6 +292,20 @@ public final class HubBuilder {
                 set(level, o, dx, 2, dz, SLAB);
             }
         }
+        // 墙顶每 15° 一盏灯笼，夜里也能看出村界（四个门洞跳过）
+        for (int deg = 0; deg < 360; deg += 15) {
+            int dx = (int) Math.round(r * Math.cos(Math.toRadians(deg)));
+            int dz = (int) Math.round(r * Math.sin(Math.toRadians(deg)));
+            boolean gate = (Math.abs(dx) <= 2 && Math.abs(dz) >= r - 1)
+                    || (Math.abs(dz) <= 2 && Math.abs(dx) >= r - 1);
+            if (gate) {
+                continue;
+            }
+            BlockPos p = o.offset(dx, 2, dz);
+            if (level.getBlockState(p).is(Blocks.SMOOTH_STONE_SLAB)) {
+                set(level, o, dx, 3, dz, LANTERN);
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -324,6 +340,9 @@ public final class HubBuilder {
         villageBellTower(level, o, 40, -32);
         villagePond(level, o, -40, 38);
         villageStable(level, o, 40, 38);
+        // 村庄 2.3：西侧图书馆、东侧民兵所，外圈墙上补一圈灯笼
+        villageLibrary(level, o, -36, 26);
+        villageGuardHouse(level, o, 42, 28);
         villageDetails(level, o);
         // 门楼脚下的花箱，给石砖路加一点颜色
         set(level, o, -4, 1, -20, POTTED_POPPY);
@@ -1305,6 +1324,51 @@ public final class HubBuilder {
         signPost(level, o, cx, 1, cz - hz - 2, 8, "村中马厩", "马位 · 干草");
     }
 
+    /** 村庄 2.3 的图书馆：木墙砖顶、两面书架、讲台、制图桌和读书角。 */
+    private static void villageLibrary(ServerLevel level, BlockPos o, int cx, int cz) {
+        shopShell(level, o, cx, cz, Direction.SOUTH, OAK_PLANK, Blocks.BRICKS.defaultBlockState(),
+                BRICK_STAIRS, SPRUCE, 4);
+        // 西墙两排书架，北墙一排
+        for (int dz = -3; dz <= 3; dz++) {
+            set(level, o, cx - 3, 1, cz + dz, BOOKSHELF);
+            set(level, o, cx - 3, 2, cz + dz, BOOKSHELF);
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            set(level, o, cx + dx, 1, cz - 3, BOOKSHELF);
+            set(level, o, cx + dx, 2, cz - 3, BOOKSHELF);
+        }
+        // 讲台、制图桌、读书桌和箱子
+        set(level, o, cx - 1, 1, cz + 1, LECTERN);
+        set(level, o, cx + 2, 1, cz - 2, CARTOGRAPHY);
+        set(level, o, cx + 1, 1, cz + 2, FENCE);
+        set(level, o, cx + 1, 2, cz + 2, SPRUCE_SLAB);
+        set(level, o, cx + 2, 1, cz + 2, OAK_STAIRS.setValue(StairBlock.FACING, Direction.WEST));
+        set(level, o, cx + 3, 1, cz + 3, CHEST);
+        BlockEntity be = level.getBlockEntity(o.offset(cx + 3, 1, cz + 3));
+        if (be instanceof ChestBlockEntity chest) {
+            chest.setItem(0, new ItemStack(Items.BOOK, 8));
+            chest.setItem(1, new ItemStack(Items.PAPER, 12));
+            chest.setItem(2, new ItemStack(Items.WRITABLE_BOOK, 2));
+        }
+        set(level, o, cx - 2, 1, cz + 3, POTTED_DANDELION);
+        set(level, o, cx + 2, 1, cz - 3, WHITE_CARPET);
+        signPost(level, o, cx, 1, cz + 6, 8, "村中图书馆", "藏书 · 地图");
+    }
+
+    /** 村庄 2.3 的民兵所：石墙深顶、铁砧、磨刀石、靶子和装备箱。 */
+    private static void villageGuardHouse(ServerLevel level, BlockPos o, int cx, int cz) {
+        shopShell(level, o, cx, cz, Direction.WEST, COBBLESTONE, DEEPSLATE_TILE,
+                COBBLE_STAIRS, STONE_BRICK, 4);
+        set(level, o, cx - 2, 1, cz - 2, ANVIL);
+        set(level, o, cx + 2, 1, cz - 2, GRINDSTONE);
+        set(level, o, cx + 2, 1, cz + 2, SMITHING);
+        set(level, o, cx - 1, 1, cz + 3, TARGET);
+        set(level, o, cx + 3, 1, cz + 1, CHEST);
+        set(level, o, cx - 3, 1, cz + 2, BARREL);
+        set(level, o, cx + 3, 1, cz - 1, Blocks.IRON_BARS.defaultBlockState());
+        signPost(level, o, cx - 6, 1, cz, 0, "村中民兵所", "守卫 · 装备");
+    }
+
     /** 村庄 2.2 的活物：八个有职业的村民和牧场里的牛羊鸡。 */
     private static void villageLife(ServerLevel level, BlockPos o) {
         AABB area = new AABB(o.getX() - 60, o.getY() - 6, o.getZ() - 60,
@@ -1323,7 +1387,7 @@ public final class HubBuilder {
         spawnVillager(level, o, -45, 38, 2, "渔夫·阿水", VillagerProfession.FISHERMAN);
         spawnVillager(level, o, 40, 36, 1, "牧人·小羊", VillagerProfession.SHEPHERD);
         spawnVillager(level, o, 26, 40, 1, "铁匠·铜锤", VillagerProfession.WEAPONSMITH);
-        spawnVillager(level, o, 12, 28, 1, "图书管理员·墨页", VillagerProfession.LIBRARIAN);
+        spawnVillager(level, o, -36, 28, 1, "图书管理员·墨页", VillagerProfession.LIBRARIAN);
         spawnVillager(level, o, 12, 40, 1, "屠夫·快刀", VillagerProfession.BUTCHER);
         spawnVillager(level, o, -26, -40, 1, "教士·白袍", VillagerProfession.CLERIC);
         spawnVillager(level, o, 4, -13, 1, "制图师·罗盘", VillagerProfession.CARTOGRAPHER);
@@ -1574,6 +1638,12 @@ public final class HubBuilder {
             return C_YELLOW;
         }
         // 新增的村庄生活设施
+        if (dx >= -40 && dx <= -32 && dz >= 22 && dz <= 30) {
+            return C_YELLOW;
+        }
+        if (dx >= 38 && dx <= 46 && dz >= 24 && dz <= 32) {
+            return C_GRAY;
+        }
         if (dx >= -46 && dx <= -34 && dz >= 27 && dz <= 43) {
             return C_WATER;
         }

@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "1.7.6",
+  "versionId": "1.7.7",
   "name": "决斗场",
-  "summary": "进化尸群 · 村落整合包 2.2：土路、水井、菜地、果园、礼拜堂、风车、酒馆、面包房、铁匠铺、牧场、两层民居、钟楼、池塘、马厩与四座外村门，村里有八个职业村民和牛羊鸡；自带手绘村落地图；默认常驻白天，27×27 单路径玻璃迷宫、只出进化僵尸。内置 TaCZ、Oculus + Embeddium 与 Complementary Reimagined 光影。",
+  "summary": "进化尸群 · 村落整合包 2.3：土路、水井、菜地、果园、礼拜堂、风车、酒馆、面包房、铁匠铺、牧场、两层民居、钟楼、池塘、马厩、图书馆、民兵所与四座外村门，村里有八个职业村民和牛羊鸡；自带手绘村落地图；默认常驻白天，27×27 单路径玻璃迷宫、只出进化僵尸。内置 TaCZ、Oculus + Embeddium 与 Complementary Reimagined 光影。",
   "files": [
     {
       "path": "mods/tacz-forge-1.20.1-1.2.0-hotfix.jar",
