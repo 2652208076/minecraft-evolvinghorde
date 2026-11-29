@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "1.7.3",
+  "versionId": "1.7.4",
   "name": "决斗场",
-  "summary": "进化尸群 · 村落整合包：彩色阶梯屋顶小屋、门楼与集市摊，自带手绘村落地图；默认常驻白天，27×27 单路径玻璃迷宫、只出进化僵尸。内置 TaCZ、Oculus + Embeddium 与 Complementary Reimagined 光影。",
+  "summary": "进化尸群 · 村落整合包 2.0：土路、水井、菜地、果园、礼拜堂、风车与彩色阶梯小屋，自带手绘村落地图；默认常驻白天，27×27 单路径玻璃迷宫、只出进化僵尸。内置 TaCZ、Oculus + Embeddium 与 Complementary Reimagined 光影。",
   "files": [
     {
       "path": "mods/tacz-forge-1.20.1-1.2.0-hotfix.jar",
