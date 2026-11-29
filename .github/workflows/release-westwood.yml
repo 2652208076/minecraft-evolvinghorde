@@ -1,0 +1,139 @@
+name: Release Westwood Manor
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-westwood]')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Build mod
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g'
+        run: gradle build --no-daemon --console=plain
+
+      - name: Package all three packs
+        shell: bash
+        run: |
+          set -euo pipefail
+          MOD_VER=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          PACK_VER=$(python3 -c 'import json;print(json.load(open("pack/modrinth.index.json"))["versionId"])')
+          echo "MOD_VER=$MOD_VER" >> "$GITHUB_ENV"
+          echo "PACK_VER=$PACK_VER" >> "$GITHUB_ENV"
+          JAR="build/libs/evolvinghorde-$MOD_VER.jar"
+          test -s "$JAR"
+          git archive --format=zip --prefix=EvolvingHorde-$MOD_VER/ -o "EvolvingHorde-$MOD_VER-source.zip" HEAD
+
+          rm -rf pack_build
+          mkdir -p pack_build/overrides/mods
+          cp "$JAR" pack_build/overrides/mods/
+          cp pack/modrinth.index.json pack_build/
+          PACK_FILE="westwood-manor-$PACK_VER.mrpack"
+          echo "PACK_FILE=$PACK_FILE" >> "$GITHUB_ENV"
+          ( cd pack_build && zip -qr "../$PACK_FILE" modrinth.index.json overrides )
+
+          rm -rf pcl_build
+          mkdir -p pcl_build/overrides/mods pcl_build/overrides/shaderpacks
+          cp "$JAR" pcl_build/overrides/mods/
+          curl -fL --retry 3 -o pcl_build/overrides/mods/blockpilot-1.4.2+1.20.1-forge.jar \
+            "https://github.com/sparten11740/mc-blockpilot/releases/download/v1.4.2/blockpilot-1.4.2%2B1.20.1-forge.jar"
+          curl -fL --retry 3 -o pcl_build/overrides/mods/tacz-forge-1.20.1-1.2.0-hotfix.jar \
+            "https://cdn.modrinth.com/data/SzzJttH8/versions/4yAbMXbz/tacz-forge-1.20.1-1.2.0-hotfix.jar"
+          curl -fL --retry 3 -o pcl_build/overrides/mods/oculus-mc1.20.1-1.8.0.jar \
+            "https://cdn.modrinth.com/data/GchcoXML/versions/iQ1SwGc3/oculus-mc1.20.1-1.8.0.jar"
+          curl -fL --retry 3 -o pcl_build/overrides/mods/embeddium-0.3.31+mc1.20.1.jar \
+            "https://cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1/embeddium-0.3.31%2Bmc1.20.1.jar"
+          curl -fL --retry 3 -o pcl_build/overrides/shaderpacks/ComplementaryReimagined_r5.10.zip \
+            "https://cdn.modrinth.com/data/HVnmMxH1/versions/RKfUB9VC/ComplementaryReimagined_r5.10.zip"
+          printf 'shaderPack=ComplementaryReimagined_r5.10.zip\nenableShaders=true\noldLighting=false\n' \
+            > pcl_build/overrides/optionsshaders.txt
+          cat > pcl_build/manifest.json <<JSON
+          {
+            "minecraft": { "version": "1.20.1", "modLoaders": [ { "id": "forge-47.3.0", "primary": true } ] },
+            "manifestType": "minecraftModpack",
+            "manifestVersion": 1,
+            "version": "$PACK_VER",
+            "name": "西郊庄园：进化协议",
+            "author": "ZhangLiang",
+            "files": [],
+            "overrides": "overrides"
+          }
+          JSON
+          PCL_FILE="westwood-manor-$PACK_VER-PCL.zip"
+          echo "PCL_FILE=$PCL_FILE" >> "$GITHUB_ENV"
+          ( cd pcl_build && zip -qr "../$PCL_FILE" . )
+
+          rm -rf mobile_build
+          mkdir -p mobile_build/mods
+          cp "$JAR" mobile_build/mods/
+          cp pcl_build/overrides/mods/tacz-forge-1.20.1-1.2.0-hotfix.jar mobile_build/mods/
+          cp pcl_build/overrides/mods/blockpilot-1.4.2+1.20.1-forge.jar mobile_build/mods/
+          cat > mobile_build/README.txt <<TXT
+          西郊庄园：进化协议 · 手机版（安卓 Java 版）
+          Minecraft 1.20.1 + Forge 47.3.0
+          EvolvingHorde $MOD_VER / Pack $PACK_VER · 庄园 3.1 · Blockpilot 1.4.2
+
+          包里有什么
+          - mods/evolvinghorde-$MOD_VER.jar  进化尸群本体
+          - mods/tacz-forge-1.20.1-1.2.0-hotfix.jar  枪械（TaCZ）
+          - mods/blockpilot-1.4.2+1.20.1-forge.jar  AI 接口（桌面端推荐；手机端需要 Termux 等本地终端）
+          - 不含光影。
+
+          PojavLauncher / FoldCraftLauncher
+          1. 建好 1.20.1 + Forge 47.3.0 实例，先启动一次到标题界面再退出。
+          2. 把 mods 里的 jar 复制到实例的 mods 目录。
+          3. 重新启动，进世界后站好位置执行 /ehhub build（超平坦会自动建庄园）。
+          4. 主厅北墙十块传送牌直达训练场、决斗场、跑酷塔、迷宫、靶场、水井、图书馆、民兵所、蜂场和庄园主楼；西南角是 23×17 西郊庄园。
+          5. Blockpilot 会在实例目录生成 blockpilot/blockpilot.cmd；桌面端可直接接 MCP，手机端需要本地终端。
+
+          手机设置建议
+          - 渲染距离 5~6，模拟距离 4，图形 Fancy 关，垂直同步关。
+          - 卡顿明显时先把 TaCZ 移走，只留模组本体。
+          TXT
+          MOBILE_FILE="westwood-manor-$PACK_VER-Mobile.zip"
+          echo "MOBILE_FILE=$MOBILE_FILE" >> "$GITHUB_ENV"
+          ( cd mobile_build && zip -qr "../$MOBILE_FILE" . )
+
+          ls -lh "$JAR" "EvolvingHorde-$MOD_VER-source.zip" "$PACK_FILE" "$PCL_FILE" "$MOBILE_FILE"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.PACK_VER }}
+          name: v${{ env.PACK_VER }} · 西郊庄园：进化协议
+          body: |
+            ## 西郊庄园：进化协议 1.8.0
+
+            - 新名字与新的整合包身份：西郊庄园：进化协议 / Westwood Manor: Evolution Protocol。
+            - 内置 Blockpilot 1.4.2（Apache-2.0 / MIT）：本地 MCP / CLI，AI 可直接读取状态、背包、容器、方块与实体，执行移动、挖掘、放置、合成与干净截图。
+            - 状态往返本地实测约 12.2 ms（1.0–16.7 ms），不再依赖截屏点鼠标。
+            - 保留庄园 3.1、进化尸群 0.7.14、决斗天梯与跑酷双线；PCL / mrpack / 手机版三包同步。
+          files: |
+            build/libs/evolvinghorde-${{ env.MOD_VER }}.jar
+            EvolvingHorde-${{ env.MOD_VER }}-source.zip
+            ${{ env.PACK_FILE }}
+            ${{ env.PCL_FILE }}
+            ${{ env.MOBILE_FILE }}
+          overwrite_files: true
+          fail_on_unmatched_files: true
