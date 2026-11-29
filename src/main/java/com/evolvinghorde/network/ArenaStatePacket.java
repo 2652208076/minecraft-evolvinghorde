@@ -48,8 +48,8 @@ public final class ArenaStatePacket {
         p.cz = data.cz;
         p.radius = data.radius;
 
-        // 村落模式：决斗场由 HubBuilder 一起建好，但旧版 ArenaData 没被标记。
-        // 这里把“已建”与商店坐标指到村落，HUD 才不会一直显示“未建造决斗场”。
+        // 庄园模式：决斗场由 HubBuilder 一起建好，但旧版 ArenaData 没被标记。
+        // 这里把“已建”与商店坐标指到庄园，HUD 才不会一直显示“未建造决斗场”。
         ServerLevel level = player.serverLevel();
         HubData hub = HubData.get(level);
         if (!data.built && hub.built) {

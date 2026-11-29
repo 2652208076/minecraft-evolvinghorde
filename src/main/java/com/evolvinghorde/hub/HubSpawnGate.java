@@ -20,13 +20,13 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.eventbus.api.EventPriority;
 
 /**
- * 村落模式的刷怪闸门：只在超平坦/村落规则生效时，主世界不再自然刷出怪物。
+ * 庄园模式的刷怪闸门：只在超平坦/庄园规则生效时，主世界不再自然刷出怪物。
  * 普通生存世界完全走原版刷怪，不受这里影响。
  *
  * 只放行三类：
  * 1) 带 EH_HubSpawn 标记的（刷怪大厅、决斗场自己放的）；
  * 2) 带 EH_ArenaSpawn 标记的（老的圆形决斗场放的）；
- * 3) 被动生物——由 hub.allowPassive 控制，不放行的话村子里连鸡都没有。
+ * 3) 被动生物——由 hub.allowPassive 控制，不放行的话庄园里连鸡都没有。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class HubSpawnGate {
@@ -67,7 +67,7 @@ public final class HubSpawnGate {
 
     /**
      * 兜底清理：有些怪是区块生成/读档阶段直接塞进世界的，走不到 EntityJoinLevelEvent。
-     * 每 5 秒扫一次村落范围，把没有场地标记的怪直接移除。
+     * 每 5 秒扫一次庄园范围，把没有场地标记的怪直接移除。
      */
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {

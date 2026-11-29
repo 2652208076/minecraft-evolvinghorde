@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * 村落自己的存档：建没建过、刷怪厅当前档位。
+ * 庄园自己的存档：建没建过、刷怪厅当前档位。
  *
  * 档位单独存，是为了让 /ehhub hall 的切换能跨重启保持——
  * 如果只写配置，改一次要重启，玩家在游戏里调不动。

@@ -24,7 +24,7 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.List;
 
 /**
- * 村落的三条玩法主线：
+ * 庄园的三条玩法主线：
  *
  * 训练场——五个固定站位、不会走动的僵尸，按"难度阶梯"排开。站桩、不追人，
  * 但玩家靠近仍会挨打；杀掉一只只影响那一站的休整，其余四站照常。
@@ -73,7 +73,7 @@ public final class HubManager {
         }
         HubData hub = HubData.get(level);
 
-        // 只有村落规则才自动建村：普通生存世界不会被强制铺村
+        // 只有庄园规则才自动建庄园：普通生存世界不会被强制铺庄园
         if (!hub.built && villageRules && EHConfig.hubAutoBuild()
                 && level.getGameTime() % 20L == 0L
                 && !level.players().isEmpty()
@@ -89,7 +89,7 @@ public final class HubManager {
         tickParkour(level, hub);
     }
 
-    /** 村落规则下常驻白天：锁定白天并关闭原版昼夜循环；每 10 秒才检查一次，白天不反复发包。 */
+    /** 庄园规则下常驻白天：锁定白天并关闭原版昼夜循环；每 10 秒才检查一次，白天不反复发包。 */
     private static void enforceDaylight(ServerLevel level) {
         if (!GameplayMode.usesVillageRules(level) || !EHConfig.hubAlwaysDay()) {
             return;
@@ -107,7 +107,7 @@ public final class HubManager {
         }
     }
 
-    /** 超平坦世界首进时自动铺村，等同于执行一次 /ehhub build。 */
+    /** 超平坦世界首进时自动铺庄园，等同于执行一次 /ehhub build。 */
     private static void autoBuild(ServerLevel level, HubData hub) {
         BlockPos base = EHConfig.hubOrigin();
         int top = HubBuilder.surfaceTop(level, base, 94);
@@ -119,7 +119,7 @@ public final class HubManager {
         for (ServerPlayer player : level.players()) {
             ArenaManager.sendState(player);
         }
-        EvolvingHorde.LOGGER.info("超平坦世界自动建村：原点 {}", origin.toShortString());
+        EvolvingHorde.LOGGER.info("超平坦世界自动建庄园：原点 {}", origin.toShortString());
     }
 
     // ------------------------------------------------------------------
@@ -621,7 +621,7 @@ public final class HubManager {
         }
     }
 
-    /** 玩家每次进村都能重新对上号：难度等级归位到合法范围。 */
+    /** 玩家每次进庄园都能重新对上号：难度等级归位到合法范围。 */
     public static void onPlayerJoin(ServerPlayer player) {
         setDuelLevel(player, duelLevel(player));
         player.getPersistentData().putLong(DUEL_READY_KEY, 0L);

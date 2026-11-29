@@ -19,7 +19,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 靶场计分：村东南那块 17×9 的场地，三个标靶。
+ * 靶场计分：庄园东南那块 17×9 的场地，三个标靶。
  *
  * 两种命中方式都算分——
  * <ul>

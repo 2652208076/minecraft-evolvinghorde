@@ -81,7 +81,7 @@ public final class EHConfig {
     public static final ForgeConfigSpec.IntValue SHOP_ARROW_BUNDLE;
     public static final ForgeConfigSpec.IntValue SHOP_STARTER_BREAD;
 
-    // ---------------- 村落（hub） ----------------
+    // ---------------- 庄园（hub） ----------------
     public static final ForgeConfigSpec.BooleanValue HUB_ENABLED;
     public static final ForgeConfigSpec.BooleanValue HUB_AUTO_BUILD;
     public static final ForgeConfigSpec.BooleanValue HUB_ALWAYS_DAY;
@@ -144,10 +144,10 @@ public final class EHConfig {
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
-        b.comment("玩法模式：一个 jar，村落规则与原版生存规则分开",
-                "AUTO：超平坦世界自动走村落规则，普通世界走原版生存规则",
-                "SUPERFLAT：任何世界都强制村落规则（禁自然刷怪、常驻白天、自动建村）",
-                "NORMAL：任何世界都强制原版生存规则，只保留僵尸替换，不碰刷怪/时间/建村")
+        b.comment("玩法模式：一个 jar，庄园规则与原版生存规则分开",
+                "AUTO：超平坦世界自动走庄园规则，普通世界走原版生存规则",
+                "SUPERFLAT：任何世界都强制庄园规则（禁自然刷怪、常驻白天、自动建庄园）",
+                "NORMAL：任何世界都强制原版生存规则，只保留僵尸替换，不碰刷怪/时间/建庄园")
                 .push("gameplay");
         GAMEPLAY_MODE = b.comment("当前玩法模式")
                 .defineEnum("mode", Mode.AUTO);
@@ -233,22 +233,22 @@ public final class EHConfig {
         SHOP_STARTER_BREAD = b.comment("新手礼包给多少个面包").defineInRange("starterBread", 8, 1, 64);
         b.pop();
 
-        b.comment("村落世界（整合包主玩法）").push("hub");
-        HUB_ENABLED = b.comment("总开关：关掉后村落玩法全部失效，行为回到 0.5.x")
+        b.comment("庄园世界（整合包主玩法）").push("hub");
+        HUB_ENABLED = b.comment("总开关：关掉后庄园玩法全部失效，行为回到 0.5.x")
                 .define("enabled", true);
-        HUB_AUTO_BUILD = b.comment("村落规则下，超平坦世界首次进入时自动铺村；普通生存不自动建")
+        HUB_AUTO_BUILD = b.comment("庄园规则下，超平坦世界首次进入时自动铺庄园；普通生存不自动建")
                 .define("autoBuild", true);
-        HUB_ALWAYS_DAY = b.comment("村落规则下常驻白天；普通生存保持原版昼夜")
+        HUB_ALWAYS_DAY = b.comment("庄园规则下常驻白天；普通生存保持原版昼夜")
                 .define("alwaysDay", true);
-        HUB_NO_NATURAL_SPAWN = b.comment("只在村落规则下全局关闭自然刷怪；普通生存完全不生效")
+        HUB_NO_NATURAL_SPAWN = b.comment("只在庄园规则下全局关闭自然刷怪；普通生存完全不生效")
                 .define("noNaturalSpawn", true);
-        HUB_ALLOW_PASSIVE = b.comment("放行被动生物（牛羊猪），否则村子里没有活物")
+        HUB_ALLOW_PASSIVE = b.comment("放行被动生物（牛羊猪），否则庄园里没有活物")
                 .define("allowPassive", true);
         HUB_ALLOW_SPAWNER = b.comment("放行刷怪笼，默认关")
                 .define("allowSpawner", false);
-        HUB_ORIGIN_X = b.comment("村落原点 X（地面方块所在的那一格）").defineInRange("originX", 0, -20000, 20000);
-        HUB_ORIGIN_Y = b.comment("村落原点 Y：地面顶层方块高度").defineInRange("originY", 4, -64, 300);
-        HUB_ORIGIN_Z = b.comment("村落原点 Z").defineInRange("originZ", 0, -20000, 20000);
+        HUB_ORIGIN_X = b.comment("庄园原点 X（地面方块所在的那一格）").defineInRange("originX", 0, -20000, 20000);
+        HUB_ORIGIN_Y = b.comment("庄园原点 Y：地面顶层方块高度").defineInRange("originY", 4, -64, 300);
+        HUB_ORIGIN_Z = b.comment("庄园原点 Z").defineInRange("originZ", 0, -20000, 20000);
 
         b.comment("刷怪大厅：固定难度，可随时调档").push("hub.hall");
         HALL_TIER = b.comment("难度档位 1~5，可用 /ehhub hall <档> 在线切换；切换后厅内僵尸全部重刷")
@@ -481,7 +481,7 @@ public final class EHConfig {
     }
 
     // ------------------------------------------------------------------
-    // 村落与成长
+    // 庄园与成长
     // ------------------------------------------------------------------
 
     public static boolean hubEnabled() {
@@ -508,7 +508,7 @@ public final class EHConfig {
         return safe(() -> HUB_ALLOW_SPAWNER.get(), false);
     }
 
-    /** 村落原点：地面顶层方块所在的那一格。 */
+    /** 庄园原点：地面顶层方块所在的那一格。 */
     public static net.minecraft.core.BlockPos hubOrigin() {
         int x = safe(() -> HUB_ORIGIN_X.get(), 0);
         int y = safe(() -> HUB_ORIGIN_Y.get(), 4);

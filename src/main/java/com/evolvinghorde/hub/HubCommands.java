@@ -19,10 +19,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 村落命令：/ehhub build | maze | parkour | mode | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
+ * 庄园命令：/ehhub build | maze | parkour | mode | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
  *
  * 单独一个根命令名，不去挤 /evolvinghorde：老命令的行为一点没动，
- * 装了这个模组但不开村落的人不会看到新东西。
+ * 装了这个模组但不开庄园的人不会看到新东西。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class HubCommands {
@@ -68,7 +68,7 @@ public final class HubCommands {
     private static int build(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         ServerPlayer player = source.getPlayer();
-        // 以玩家脚下那一格为村落地面；范围内更高的山体、树冠会被整片清掉
+        // 以玩家脚下那一格为庄园地面；范围内更高的山体、树冠会被整片清掉
         BlockPos center = player != null ? player.blockPosition().below() : EHConfig.hubOrigin();
         int top = HubBuilder.surfaceTop(level, center, 94);
         BlockPos origin = new BlockPos(center.getX(), center.getY(), center.getZ());
@@ -81,8 +81,8 @@ public final class HubCommands {
         if (player != null) {
             com.evolvinghorde.arena.ArenaManager.sendState(player);
         }
-        source.sendSuccess(() -> Component.literal("村落已铺好：原点 " + origin.toShortString()
-                + "，范围内高出地面 " + cleared + " 格的地形已清空，出生点移到村门内侧"), true);
+        source.sendSuccess(() -> Component.literal("庄园已铺好：原点 " + origin.toShortString()
+                + "，范围内高出地面 " + cleared + " 格的地形已清空，出生点移到庄园门内侧"), true);
         return 1;
     }
 
@@ -90,11 +90,11 @@ public final class HubCommands {
         ServerLevel level = source.getLevel();
         HubData hub = HubData.get(level);
         if (!hub.built) {
-            source.sendFailure(Component.literal("先 /ehhub build 把村子建出来"));
+            source.sendFailure(Component.literal("先 /ehhub build 把庄园建出来"));
             return 0;
         }
         HubBuilder.maze(level, hub.origin());
-        source.sendSuccess(() -> Component.literal("迷宫已按新布局重铺：入口朝村子（北），单路径、有顶"), true);
+        source.sendSuccess(() -> Component.literal("迷宫已按新布局重铺：入口朝庄园（北），单路径、有顶"), true);
         return 1;
     }
 
@@ -102,7 +102,7 @@ public final class HubCommands {
         ServerLevel level = source.getLevel();
         HubData hub = HubData.get(level);
         if (!hub.built) {
-            source.sendFailure(Component.literal("先 /ehhub build 把村子建出来"));
+            source.sendFailure(Component.literal("先 /ehhub build 把庄园建出来"));
             return 0;
         }
         HubBuilder.parkour(level, hub.origin());
@@ -116,7 +116,7 @@ public final class HubCommands {
         ServerLevel level = source.getLevel();
         HubData hub = HubData.get(level);
         if (!hub.built) {
-            source.sendFailure(Component.literal("先 /ehhub build 把村子建出来"));
+            source.sendFailure(Component.literal("先 /ehhub build 把庄园建出来"));
             return 0;
         }
         HubManager.setHallTier(level, hub, tier);
@@ -171,7 +171,7 @@ public final class HubCommands {
         ServerLevel level = source.getLevel();
         HubData hub = HubData.get(level);
         StringBuilder sb = new StringBuilder();
-        sb.append("村落：").append(hub.built ? "已建" : "未建").append("，原点 ")
+        sb.append("庄园：").append(hub.built ? "已建" : "未建").append("，原点 ")
                 .append(hub.built ? hub.origin().toShortString() : "—").append("\n");
         sb.append("刷怪大厅档位 ").append(hub.tier()).append("，代际 ").append(hub.hallGeneration()).append("\n");
         if (player != null) {

@@ -20,8 +20,8 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.List;
 
 /**
- * 主厅北墙的传送牌：右键牌子，直接去村里对应的主要位置。
- * 牌子坐标全部相对村落原点，重建村庄时一起重铺，不需要额外存档数据。
+ * 主厅北墙的传送牌：右键牌子，直接去庄园里对应的主要位置。
+ * 牌子坐标全部相对庄园原点，重建庄园时一起重铺，不需要额外存档数据。
  */
 @Mod.EventBusSubscriber(modid = EvolvingHorde.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class VillageTeleport {
@@ -39,7 +39,7 @@ public final class VillageTeleport {
             new Pad("图书馆", -10, 4, "藏书 · 地图", -36, 1, 33),
             new Pad("民兵所", -8, 4, "守卫 · 装备", 36, 1, 28),
             new Pad("蜂场", -6, 4, "蜂蜜 · 授粉", 26, 1, 8),
-            new Pad("西郊农庄", -4, 4, "麦田 · 谷仓", -54, 1, 60)
+            new Pad("庄园主楼", -4, 4, "主楼 · 花园", HubZones.MANOR_CX + 5, 1, HubZones.MANOR_CZ + 2)
     );
 
     private VillageTeleport() {

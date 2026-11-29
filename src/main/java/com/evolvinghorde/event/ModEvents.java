@@ -51,7 +51,7 @@ public final class ModEvents {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
-        // 只有村落规则生效时才让出生成位；普通生存世界照旧由原版刷怪，再按概率替换。
+        // 只有庄园规则生效时才让出生成位；普通生存世界照旧由原版刷怪，再按概率替换。
         if (EHConfig.hubEnabled() && EHConfig.hubNoNaturalSpawn() && GameplayMode.usesVillageRules(level)) {
             return;
         }

@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -42,7 +43,7 @@ import java.util.Deque;
 import java.util.Random;
 
 /**
- * 用代码把村落盖出来。
+ * 用代码把庄园盖出来。
  *
  * 分区与坐标全部来自 {@link HubZones}，尺寸类参数来自配置；这里不写魔法数字，
  * 只负责"怎么铺"。所有方块都用原版材质：石砖系做公共建筑、深板岩做战斗厅、
@@ -76,7 +77,7 @@ public final class HubBuilder {
     private static final BlockState FENCE = Blocks.OAK_FENCE.defaultBlockState();
     private static final BlockState CHEST = Blocks.CHEST.defaultBlockState();
 
-    // 村庄彩绘材料：陶瓦、羊毛、木楼梯，全部原版方块
+    // 庄园彩绘材料：陶瓦、羊毛、木楼梯，全部原版方块
     private static final BlockState WHITE_TERRA = Blocks.WHITE_TERRACOTTA.defaultBlockState();
     private static final BlockState ORANGE_TERRA = Blocks.ORANGE_TERRACOTTA.defaultBlockState();
     private static final BlockState YELLOW_TERRA = Blocks.YELLOW_TERRACOTTA.defaultBlockState();
@@ -85,6 +86,7 @@ public final class HubBuilder {
     private static final BlockState LIGHT_BLUE_TERRA = Blocks.LIGHT_BLUE_TERRACOTTA.defaultBlockState();
     private static final BlockState OAK_PLANK = Blocks.OAK_PLANKS.defaultBlockState();
     private static final BlockState OAK_LOG = Blocks.OAK_LOG.defaultBlockState();
+    private static final BlockState DARK_OAK_LOG = Blocks.DARK_OAK_LOG.defaultBlockState();
     private static final BlockState SPRUCE_STAIRS = Blocks.SPRUCE_STAIRS.defaultBlockState();
     private static final BlockState RED_SAND_STAIRS = Blocks.RED_SANDSTONE_STAIRS.defaultBlockState();
     private static final BlockState BRICK_STAIRS = Blocks.BRICK_STAIRS.defaultBlockState();
@@ -98,7 +100,7 @@ public final class HubBuilder {
     private static final BlockState YELLOW_WOOL = Blocks.YELLOW_WOOL.defaultBlockState();
     private static final BlockState POTTED_POPPY = Blocks.POTTED_POPPY.defaultBlockState();
     private static final BlockState POTTED_DANDELION = Blocks.POTTED_DANDELION.defaultBlockState();
-    // 村庄生活细节：土路、菜地、果园、井、风车、礼拜堂
+    // 庄园生活细节：土路、菜地、果园、井、风车、礼拜堂
     private static final BlockState DIRT_PATH = Blocks.DIRT_PATH.defaultBlockState();
     private static final BlockState COBBLESTONE = Blocks.COBBLESTONE.defaultBlockState();
     private static final BlockState MOSSY_COBBLE = Blocks.MOSSY_COBBLESTONE.defaultBlockState();
@@ -216,14 +218,14 @@ public final class HubBuilder {
                 HubZones.HALL_CX + HubZones.HALL_HALF + 3, HubZones.HALL_HALF + 3, h);
         int r = EHConfig.duelRadius();
         clearBox(level, o, HubZones.DUEL_CX - r - 3, -r - 3, HubZones.DUEL_CX + r + 3, r + 3, h);
-        // 跑酷塔由 parkour() 自己清区，/ehhub parkour 可以只重铺这一块，不碰村子。
+        // 跑酷塔由 parkour() 自己清区，/ehhub parkour 可以只重铺这一块，不碰庄园。
         clearBox(level, o, -HubZones.MAZE_HALF - 2, HubZones.MAZE_CZ - HubZones.MAZE_HALF - 2,
                 HubZones.MAZE_HALF + 2, HubZones.MAZE_CZ + HubZones.MAZE_HALF + 2, h);
         clearBox(level, o, HubZones.RANGE_CX - HubZones.RANGE_HALF_X - 2, HubZones.RANGE_CZ - HubZones.RANGE_HALF_Z - 2,
                 HubZones.RANGE_CX + HubZones.RANGE_HALF_X + 2, HubZones.RANGE_CZ + HubZones.RANGE_HALF_Z + 2, h);
     }
 
-    /** 四条主街：中间 3 格土路、两侧 1 格碎石边，像真正的村庄小路。 */
+    /** 四条主街：中间 3 格土路、两侧 1 格碎石边，像真正的庄园小路。 */
     private static void roads(ServerLevel level, BlockPos o) {
         int west = HubZones.HALL_CX;
         int east = HubZones.DUEL_CX;
@@ -272,7 +274,7 @@ public final class HubBuilder {
         }
     }
 
-    /** 外围一圈矮墙 + 四向村门，把村子圈起来但不挡路。半径要能包住最远的靶场与决斗场。 */
+    /** 外围一圈矮墙 + 四向庄园门，把庄园圈起来但不挡路。半径要能包住最远的靶场与决斗场。 */
     private static void walls(ServerLevel level, BlockPos o) {
         int r = 88;
         for (int dx = -r; dx <= r; dx++) {
@@ -291,7 +293,7 @@ public final class HubBuilder {
                 set(level, o, dx, 2, dz, SLAB);
             }
         }
-        // 墙顶每 15° 一盏灯笼，夜里也能看出村界（四个门洞跳过）
+        // 墙顶每 15° 一盏灯笼，夜里也能看出庄园界（四个门洞跳过）
         for (int deg = 0; deg < 360; deg += 15) {
             int dx = (int) Math.round(r * Math.cos(Math.toRadians(deg)));
             int dz = (int) Math.round(r * Math.sin(Math.toRadians(deg)));
@@ -308,7 +310,7 @@ public final class HubBuilder {
     }
 
     // ------------------------------------------------------------------
-    // 村庄彩绘：门楼、四座阶梯屋顶小屋、四个集市摊、花箱
+    // 庄园彩绘：门楼、四座阶梯屋顶小屋、四个集市摊、花箱
     // ------------------------------------------------------------------
 
     private static void village(ServerLevel level, BlockPos o) {
@@ -323,7 +325,7 @@ public final class HubBuilder {
         stall(level, o, 22, -8);
         stall(level, o, -22, 8);
         stall(level, o, -22, -8);
-        // 村子不再只有房子：水井广场、菜地、果园、礼拜堂、风车和街边细节
+        // 庄园不再只有房子：水井广场、菜地、果园、礼拜堂、风车和街边细节
         villageWell(level, o, 12, -26);
         villageFarm(level, o, -12, -26);
         villageChapel(level, o, 12, 26);
@@ -334,20 +336,20 @@ public final class HubBuilder {
         villageBakery(level, o, -26, 40);
         villageBlacksmith(level, o, 26, 40);
         villagePen(level, o, 12, 40);
-        // 村子 2.2：北街两端的两层民居与钟楼，南街的池塘与马厩
+        // 庄园 2.2：北街两端的两层民居与钟楼，南街的池塘与马厩
         villageTownhouse(level, o, -40, -32, Direction.NORTH);
         villageBellTower(level, o, 40, -32);
         villagePond(level, o, -40, 38);
         villageStable(level, o, 40, 38);
-        // 村庄 2.3：西侧图书馆、东侧民兵所，外圈墙上补一圈灯笼
+        // 庄园 2.3：西侧图书馆、东侧民兵所，外圈墙上补一圈灯笼
         villageLibrary(level, o, -36, 26);
         villageGuardHouse(level, o, 42, 28);
-        // 村庄 2.4：东侧蜂场、东北草坪、北门告示板与两条街的路灯
+        // 庄园 2.4：东侧蜂场、东北草坪、北门告示板与两条街的路灯
         villageApiary(level, o, 30, 8);
         villageGreen(level, o, 30, -16);
         villageNoticeBoard(level, o, -8, -25);
         villageStreetLamps(level, o);
-        // 村庄 2.5：西南角先落一处西郊农庄，作为第一块正式扩建区
+        // 庄园 2.5：西南角先落一处西郊庄园，作为第一块正式扩建区
         villageOutskirts(level, o);
         villageDetails(level, o);
         // 门楼脚下的花箱，给石砖路加一点颜色
@@ -376,7 +378,7 @@ public final class HubBuilder {
         }
     }
 
-    /** 9×9 小屋，白陶瓦墙、彩陶瓦腰线、四层阶梯屋顶，门朝向村庄中心。 */
+    /** 9×9 小屋，白陶瓦墙、彩陶瓦腰线、四层阶梯屋顶，门朝向庄园中心。 */
     private static void cottage(ServerLevel level, BlockPos o, int cx, int cz, Direction doorFace) {
         int half = 4;
         for (int dx = -half; dx <= half; dx++) {
@@ -534,7 +536,7 @@ public final class HubBuilder {
     }
 
     // ------------------------------------------------------------------
-    // 村庄生活设施：水井、菜地、果园、礼拜堂、风车与街边细节
+    // 庄园生活设施：水井、菜地、果园、礼拜堂、风车与街边细节
     // ------------------------------------------------------------------
 
     /** 9×9 水井广场：碎石地面、石砌井圈、木架顶、长椅和花盆。 */
@@ -577,7 +579,7 @@ public final class HubBuilder {
         set(level, o, cx + 3, 1, cz - 3, POTTED_DANDELION);
         set(level, o, cx - 3, 1, cz + 3, POTTED_DANDELION);
         set(level, o, cx + 3, 1, cz + 3, POTTED_POPPY);
-        signPost(level, o, cx + 4, 1, cz + 4, 8, "村中水井", "取水 · 洗衣");
+        signPost(level, o, cx + 4, 1, cz + 4, 8, "庄园中水井", "取水 · 洗衣");
     }
 
     /** 13×9 菜地：水沟、四色作物、稻草人、堆肥桶和木栅栏。 */
@@ -625,7 +627,7 @@ public final class HubBuilder {
         set(level, o, cx - hx + 1, 1, cz + hz - 1, BARREL);
         set(level, o, cx + hx - 1, 1, cz + hz - 1, CAULDRON);
         set(level, o, cx + 1, 1, cz + hz, HAY);
-        signPost(level, o, cx, 1, cz + hz + 2, 8, "村中菜地", "小麦 · 胡萝卜 · 土豆");
+        signPost(level, o, cx, 1, cz + hz + 2, 8, "庄园中菜地", "小麦 · 胡萝卜 · 土豆");
     }
 
     /** 9×13 小礼拜堂：石墙、彩窗、陡坡屋顶、门廊和长椅。 */
@@ -710,7 +712,7 @@ public final class HubBuilder {
             }
             set(level, o, cx + dx, 1, cz - hz - 1, Math.abs(dx) == 3 ? ALLIUM : POPPY);
         }
-        signPost(level, o, cx + 4, 1, cz - hz - 2, 8, "村中礼拜堂", "钟声 · 集会");
+        signPost(level, o, cx + 4, 1, cz - hz - 2, 8, "庄园中礼拜堂", "钟声 · 集会");
     }
 
     /** 11×11 果园：四棵橡树、蜂巢、花圃、十字土路和长椅。 */
@@ -750,7 +752,7 @@ public final class HubBuilder {
         }
         set(level, o, cx - 2, 1, cz + 1, OAK_STAIRS.setValue(StairBlock.FACING, Direction.EAST));
         set(level, o, cx + 2, 1, cz + 1, OAK_STAIRS.setValue(StairBlock.FACING, Direction.WEST));
-        signPost(level, o, cx, 1, cz - half - 2, 8, "村中果园", "苹果 · 蜂巢 · 花圃");
+        signPost(level, o, cx, 1, cz - half - 2, 8, "庄园中果园", "苹果 · 蜂巢 · 花圃");
     }
 
     /** 7×7 风车：石基、白墙、木梁、深色橡木屋顶和四片白帆。 */
@@ -816,10 +818,10 @@ public final class HubBuilder {
             }
         }
         set(level, o, cx, 11, cz, DARK_OAK_PLANK);
-        signPost(level, o, cx, 1, cz + r + 2, 8, "村中磨坊", "面粉 · 风车");
+        signPost(level, o, cx, 1, cz + r + 2, 8, "庄园中磨坊", "面粉 · 风车");
     }
 
-    /** 北南两条生活街：把酒馆、面包房、铁匠铺和牧场接到村子里。 */
+    /** 北南两条生活街：把酒馆、面包房、铁匠铺和牧场接到庄园里。 */
     private static void villageLanes(ServerLevel level, BlockPos o) {
         for (int dx = -26; dx <= 26; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -937,7 +939,7 @@ public final class HubBuilder {
         set(level, o, cx + door[0], wallH, cz + door[1], LANTERN);
     }
 
-    /** 北街酒馆：吧台、酒桶、两张床、桌椅和壁炉，给村子一个过夜的地方。 */
+    /** 北街酒馆：吧台、酒桶、两张床、桌椅和壁炉，给庄园一个过夜的地方。 */
     private static void villageInn(ServerLevel level, BlockPos o, int cx, int cz) {
         shopShell(level, o, cx, cz, Direction.SOUTH, SPRUCE, DARK_OAK_PLANK,
                 DARK_OAK_STAIRS, SPRUCE, 5);
@@ -957,7 +959,7 @@ public final class HubBuilder {
         set(level, o, cx - 2, 1, cz + 3, CHEST);
         set(level, o, cx, 1, cz + 3, WHITE_CARPET);
         set(level, o, cx - 2, 1, cz - 3, POTTED_POPPY);
-        signPost(level, o, cx, 1, cz + 6, 8, "村中酒馆", "热汤 · 床位");
+        signPost(level, o, cx, 1, cz + 6, 8, "庄园中酒馆", "热汤 · 床位");
     }
 
     /** 南街面包房：白墙橙顶、烟熏炉、蛋糕柜台和麦袋。 */
@@ -977,7 +979,7 @@ public final class HubBuilder {
         set(level, o, cx - 2, 1, cz + 3, CHEST);
         set(level, o, cx - 1, 1, cz + 3, HAY);
         set(level, o, cx + 1, 1, cz + 3, HAY);
-        signPost(level, o, cx, 1, cz - 6, 8, "村中面包房", "面包 · 蛋糕");
+        signPost(level, o, cx, 1, cz - 6, 8, "庄园中面包房", "面包 · 蛋糕");
     }
 
     /** 南街铁匠铺：石墙深色屋顶、铁砧、磨刀石、锻造台和炉子。 */
@@ -991,7 +993,7 @@ public final class HubBuilder {
         set(level, o, cx - 2, 1, cz + 3, CHEST);
         set(level, o, cx + 3, 1, cz + 2, BARREL);
         set(level, o, cx, 1, cz + 3, Blocks.IRON_BARS.defaultBlockState());
-        signPost(level, o, cx, 1, cz - 6, 8, "村中铁匠铺", "铁砧 · 磨刀石");
+        signPost(level, o, cx, 1, cz - 6, 8, "庄园中铁匠铺", "铁砧 · 磨刀石");
     }
 
     /** 南街牧场：木栅栏、饮水槽、干草堆和堆肥桶，给牛/羊/鸡留一块地。 */
@@ -1020,7 +1022,7 @@ public final class HubBuilder {
         set(level, o, cx + 5, 1, cz - 3, COMPOSTER);
         set(level, o, cx + 4, 1, cz + 3, BARREL);
         set(level, o, cx + 3, 1, cz + 3, CAULDRON);
-        signPost(level, o, cx, 1, cz - hz - 2, 8, "村中牧场", "牛 · 羊 · 鸡");
+        signPost(level, o, cx, 1, cz - hz - 2, 8, "庄园中牧场", "牛 · 羊 · 鸡");
     }
 
     /** 北街西端的两层民居：白墙蓝顶、二层阳台、楼梯和屋顶花箱。 */
@@ -1132,7 +1134,7 @@ public final class HubBuilder {
             set(level, o, cx + 5, dy, cz - 5, Blocks.BRICKS.defaultBlockState());
         }
         set(level, o, cx + 5, 14, cz - 5, Blocks.CAMPFIRE.defaultBlockState());
-        signPost(level, o, cx, 1, cz + door[1] + door[3] * 2, 8, "村中民居", "两层 · 阳台");
+        signPost(level, o, cx, 1, cz + door[1] + door[3] * 2, 8, "庄园中民居", "两层 · 阳台");
     }
 
     /** 北街东端的钟楼：石砌塔身、四面钟面、钟和旗帜。 */
@@ -1229,7 +1231,7 @@ public final class HubBuilder {
         set(level, o, cx, 16, cz, Blocks.GOLD_BLOCK.defaultBlockState());
         set(level, o, cx, 4, cz - 5, LANTERN);
         set(level, o, cx, 1, cz - 6, POTTED_POPPY);
-        signPost(level, o, cx, 1, cz - 6, 8, "村中钟楼", "报时 · 瞭望");
+        signPost(level, o, cx, 1, cz - 6, 8, "庄园中钟楼", "报时 · 瞭望");
     }
 
     /** 南街西端的池塘：石沿、木栈桥、睡莲、长椅和钓鱼箱。 */
@@ -1275,7 +1277,7 @@ public final class HubBuilder {
             chest.setItem(1, new ItemStack(Items.COD, 3));
             chest.setItem(2, new ItemStack(Items.WATER_BUCKET));
         }
-        signPost(level, o, cx, 1, cz - hz - 2, 8, "村中池塘", "钓鱼 · 取水");
+        signPost(level, o, cx, 1, cz - hz - 2, 8, "庄园中池塘", "钓鱼 · 取水");
     }
 
     /** 南街东端的马厩：木栅栏、三间马位、饮水槽、干草和避雨棚。 */
@@ -1327,10 +1329,10 @@ public final class HubBuilder {
         set(level, o, cx, 0, cz - 2, WATER);
         set(level, o, cx - 5, 1, cz - 3, BARREL);
         set(level, o, cx + 5, 1, cz - 3, CAULDRON);
-        signPost(level, o, cx, 1, cz - hz - 2, 8, "村中马厩", "马位 · 干草");
+        signPost(level, o, cx, 1, cz - hz - 2, 8, "庄园中马厩", "马位 · 干草");
     }
 
-    /** 村庄 2.3 的图书馆：木墙砖顶、两面书架、讲台、制图桌和读书角。 */
+    /** 庄园 2.3 的图书馆：木墙砖顶、两面书架、讲台、制图桌和读书角。 */
     private static void villageLibrary(ServerLevel level, BlockPos o, int cx, int cz) {
         shopShell(level, o, cx, cz, Direction.SOUTH, OAK_PLANK, Blocks.BRICKS.defaultBlockState(),
                 BRICK_STAIRS, SPRUCE, 4);
@@ -1358,10 +1360,10 @@ public final class HubBuilder {
         }
         set(level, o, cx - 2, 1, cz + 3, POTTED_DANDELION);
         set(level, o, cx + 2, 1, cz - 3, WHITE_CARPET);
-        signPost(level, o, cx, 1, cz + 6, 8, "村中图书馆", "藏书 · 地图");
+        signPost(level, o, cx, 1, cz + 6, 8, "庄园中图书馆", "藏书 · 地图");
     }
 
-    /** 村庄 2.3 的民兵所：石墙深顶、铁砧、磨刀石、靶子和装备箱。 */
+    /** 庄园 2.3 的民兵所：石墙深顶、铁砧、磨刀石、靶子和装备箱。 */
     private static void villageGuardHouse(ServerLevel level, BlockPos o, int cx, int cz) {
         shopShell(level, o, cx, cz, Direction.WEST, COBBLESTONE, DEEPSLATE_TILE,
                 COBBLE_STAIRS, STONE_BRICK, 4);
@@ -1372,88 +1374,271 @@ public final class HubBuilder {
         set(level, o, cx + 3, 1, cz + 1, CHEST);
         set(level, o, cx - 3, 1, cz + 2, BARREL);
         set(level, o, cx + 3, 1, cz - 1, Blocks.IRON_BARS.defaultBlockState());
-        signPost(level, o, cx - 6, 1, cz, 0, "村中民兵所", "守卫 · 装备");
+        signPost(level, o, cx - 6, 1, cz, 0, "庄园中民兵所", "守卫 · 装备");
     }
 
-    /** 村庄 2.5：从南街西口接一条土路，通到西南角的西郊农庄。 */
+    /** 庄园 2.5：从南街西口接一条土路，通到西南角的西郊庄园。 */
     private static void villageOutskirts(ServerLevel level, BlockPos o) {
-        // 避开迷宫、池塘东岸长椅和面包房，从南街 x=-32 一路向南，再折向西
+        // 先把旧址清干净，再铺前庭；道路最后铺，保证门口不残留旧农庄的围栏。
+        manorEstate(level, o, HubZones.MANOR_CX, HubZones.MANOR_CZ);
         for (int z = 35; z <= 54; z++) {
             set(level, o, -32, 0, z, DIRT_PATH);
         }
-        for (int x = -46; x <= -32; x++) {
+        for (int x = HubZones.MANOR_CX + HubZones.MANOR_HALF_X; x <= -32; x++) {
             set(level, o, x, 0, 54, DIRT_PATH);
         }
-        villageWestFarm(level, o, -54, 54);
     }
 
-    /** 西郊农庄：17×15 围栏地块，九格谷仓、麦田、稻草人、堆肥桶和角灯。 */
-    private static void villageWestFarm(ServerLevel level, BlockPos o, int cx, int cz) {
-        int hx = 8;
-        int hz = 7;
+    /**
+     * 西郊庄园：23×17 的围墙地块。东门正对南街，西侧是两层主楼，东侧是喷泉前庭，
+     * 南侧是马车房和菜园。主楼、庭院、门楼和庄园居民都在这一个街区里。
+     */
+    private static void manorEstate(ServerLevel level, BlockPos o, int cx, int cz) {
+        int hx = HubZones.MANOR_HALF_X;
+        int hz = HubZones.MANOR_HALF_Z;
+        clearBox(level, o, cx - hx, cz - hz - 1, cx + hx, cz + hz + 1, 24);
         for (int dx = -hx; dx <= hx; dx++) {
             for (int dz = -hz; dz <= hz; dz++) {
                 set(level, o, cx + dx, 0, cz + dz, GRASS);
             }
         }
-        // 东侧栅栏门正对南街来的土路
+        // 庄园围墙：石砖基座 + 石半砖压顶，东侧留三格大门
         for (int dx = -hx; dx <= hx; dx++) {
             for (int dz = -hz; dz <= hz; dz++) {
                 boolean edge = Math.abs(dx) == hx || Math.abs(dz) == hz;
                 if (!edge) {
                     continue;
                 }
-                if (dx == hx && dz == 0) {
-                    set(level, o, cx + dx, 0, cz, DIRT_PATH);
-                    set(level, o, cx + dx, 1, cz, Blocks.OAK_FENCE_GATE.defaultBlockState());
-                } else {
-                    set(level, o, cx + dx, 1, cz + dz, FENCE);
-                }
+                boolean gate = dx == hx && Math.abs(dz) <= 2;
+                set(level, o, cx + dx, 1, cz + dz, gate ? AIR : CRACKED);
+                set(level, o, cx + dx, 2, cz + dz, gate ? AIR : SLAB);
             }
         }
-        // 谷仓：9×9 木石外壳，门朝东，五层深橡木阶梯屋顶
-        shopShell(level, o, cx, cz, Direction.EAST, OAK_PLANK, DARK_OAK_PLANK,
-                DARK_OAK_STAIRS, OAK_PLANK, 3);
-        // 从东门到谷仓门口的短土路
-        for (int x = cx + 4; x <= cx + 8; x++) {
-            set(level, o, x, 0, cz, DIRT_PATH);
-        }
-        set(level, o, cx - 3, 1, cz - 3, HAY);
-        set(level, o, cx - 3, 2, cz - 3, HAY);
-        set(level, o, cx + 3, 1, cz + 2, BARREL);
-        set(level, o, cx + 2, 1, cz + 2, BARREL);
-        set(level, o, cx + 3, 1, cz - 2, CHEST);
-        set(level, o, cx - 3, 1, cz + 2, CRAFTING);
-        set(level, o, cx - 2, 1, cz + 2, SMOKER);
-        // 麦田：三格宽，中央一格水，周围成熟小麦
-        for (int x = cx - 7; x <= cx - 5; x++) {
-            for (int z = cz - 4; z <= cz + 4; z++) {
-                if (x == cx - 6 && z == cz) {
-                    set(level, o, x, 0, z, WATER);
-                } else {
-                    set(level, o, x, 0, z, FARMLAND);
-                    set(level, o, x, 1, z, WHEAT);
-                }
+        // 东门门楼：两根石柱、木梁和灯笼
+        for (int s = -1; s <= 1; s += 2) {
+            for (int dy = 1; dy <= 5; dy++) {
+                set(level, o, cx + hx, dy, cz + s * 3, CHISELED);
             }
+            set(level, o, cx + hx, 4, cz + s * 3, s < 0 ? RED_BANNER : ORANGE_BANNER);
         }
-        // 稻草人、草垛、堆肥桶
-        set(level, o, cx - 6, 1, cz - 6, FENCE);
-        set(level, o, cx - 6, 2, cz - 6, HAY);
-        set(level, o, cx - 6, 3, cz - 6, Blocks.CARVED_PUMPKIN.defaultBlockState());
-        set(level, o, cx - 3, 1, cz + 5, HAY);
-        set(level, o, cx - 3, 2, cz + 5, HAY);
-        set(level, o, cx + 5, 1, cz + 5, COMPOSTER);
-        // 四角木柱挂灯
-        for (int sx = -1; sx <= 1; sx += 2) {
-            for (int sz = -1; sz <= 1; sz += 2) {
-                set(level, o, cx + sx * hx, 2, cz + sz * hz, FENCE);
-                set(level, o, cx + sx * hx, 3, cz + sz * hz, LANTERN);
-            }
+        for (int dz = -3; dz <= 3; dz++) {
+            set(level, o, cx + hx, 5, cz + dz, SPRUCE);
+            set(level, o, cx + hx, 6, cz + dz, DARK_OAK_SLAB);
         }
-        signPost(level, o, cx + hx + 1, 1, cz + 3, 8, "西郊农庄", "麦田 · 谷仓");
+        set(level, o, cx + hx, 4, cz - 2, LANTERN);
+        set(level, o, cx + hx, 4, cz + 2, LANTERN);
+        set(level, o, cx + hx, 1, cz + 2, Blocks.OAK_FENCE_GATE.defaultBlockState()
+                .setValue(FenceGateBlock.FACING, Direction.EAST));
+
+        // 主楼：13×9 两层，门朝东，正对前庭和东门
+        manorHouse(level, o, cx - 3, cz - 1);
+
+        // 前庭：东门到主楼门的碎石路、喷泉、花圃、长椅和角灯
+        for (int x = cx + hx - 1; x >= cx - 3 + 6; x--) {
+            set(level, o, x, 0, cz + 2, GRAVEL);
+        }
+        manorFountain(level, o, cx + 7, cz - 1);
+        flowerPatch(level, o, cx + 6, cz - 5);
+        flowerPatch(level, o, cx + 6, cz + 5);
+        lampPost(level, o, cx + hx - 1, cz - 6);
+        lampPost(level, o, cx + hx - 1, cz + 6);
+        set(level, o, cx + 4, 1, cz - 1, OAK_STAIRS.setValue(StairBlock.FACING, Direction.EAST));
+        set(level, o, cx + 4, 1, cz + 1, OAK_STAIRS.setValue(StairBlock.FACING, Direction.WEST));
+        set(level, o, cx + 4, 1, cz, OAK_SLAB);
+
+        // 南侧：马车房 + 菜园，补足庄园自给自足的生活面
+        coachHouse(level, o, cx - 6, cz + 6);
+        estateCrops(level, o, cx + 2, cz + 6);
+
+        signPost(level, o, cx + hx + 1, 1, cz + 4, 8, "西郊庄园", "主楼 · 花园", "东门");
+        signPost(level, o, cx - 3 + 7, 1, cz - 1 + 5, 8, "庄园主楼", "会客 · 起居");
     }
 
-    /** 东侧蜂场：围栏、蜂箱、花圃和一张小长椅，给村子添点活气。 */
+    /** 13×9 两层主楼：石砖基座、白陶瓦墙、深橡木梁柱、双层坡屋顶和东向门廊。 */
+    private static void manorHouse(ServerLevel level, BlockPos o, int cx, int cz) {
+        int hx = 6;
+        int hz = 4;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                boolean edge = Math.abs(dx) == hx || Math.abs(dz) == hz;
+                set(level, o, cx + dx, 0, cz + dz, edge ? STONE_BRICK : DARK_OAK_PLANK);
+            }
+        }
+        for (int dy = 1; dy <= 7; dy++) {
+            for (int dx = -hx; dx <= hx; dx++) {
+                for (int dz = -hz; dz <= hz; dz++) {
+                    boolean edgeX = Math.abs(dx) == hx;
+                    boolean edgeZ = Math.abs(dz) == hz;
+                    if (!edgeX && !edgeZ) {
+                        continue;
+                    }
+                    boolean corner = edgeX && edgeZ;
+                    boolean door = edgeX && dx == hx && (dz == 2 || dz == 3) && dy <= 2;
+                    if (door) {
+                        continue;
+                    }
+                    boolean window = (dy == 3 || dy == 6)
+                            && ((edgeX && Math.abs(dz) % 2 == 0) || (edgeZ && Math.abs(dx) % 2 == 0));
+                    BlockState state;
+                    if (corner) {
+                        state = DARK_OAK_LOG;
+                    } else if (window) {
+                        state = GLASS;
+                    } else if (dy == 4) {
+                        state = DARK_OAK_PLANK;
+                    } else {
+                        state = WHITE_TERRA;
+                    }
+                    set(level, o, cx + dx, dy, cz + dz, state);
+                }
+            }
+        }
+        // 二层楼板，西墙留一格爬梯口
+        for (int dx = -hx + 1; dx <= hx - 1; dx++) {
+            for (int dz = -hz + 1; dz <= hz - 1; dz++) {
+                if (dx == -hx + 1 && dz == 0) {
+                    continue;
+                }
+                set(level, o, cx + dx, 4, cz + dz, DARK_OAK_PLANK);
+            }
+        }
+        // 东向门廊：两柱一梁，门洞正对前庭
+        for (int s = -1; s <= 1; s += 2) {
+            for (int dy = 1; dy <= 4; dy++) {
+                set(level, o, cx + hx + 1, dy, cz + s * 4, STONE_BRICK);
+            }
+        }
+        for (int dz = -4; dz <= 4; dz++) {
+            set(level, o, cx + hx + 1, 4, cz + dz, DARK_OAK_PLANK);
+            set(level, o, cx + hx + 1, 5, cz + dz, DARK_OAK_SLAB);
+        }
+        set(level, o, cx + hx + 1, 3, cz, LANTERN);
+
+        // 四层坡屋顶，边缘用深橡木楼梯压出层次
+        for (int dx = -hx - 1; dx <= hx + 1; dx++) {
+            for (int dz = -hz - 1; dz <= hz + 1; dz++) {
+                set(level, o, cx + dx, 8, cz + dz, DARK_OAK_PLANK);
+            }
+        }
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                boolean edge = Math.abs(dx) == hx || Math.abs(dz) == hz;
+                if (!edge) {
+                    continue;
+                }
+                Direction face = Math.abs(dz) == hz
+                        ? (dz < 0 ? Direction.NORTH : Direction.SOUTH)
+                        : (dx < 0 ? Direction.WEST : Direction.EAST);
+                set(level, o, cx + dx, 9, cz + dz,
+                        DARK_OAK_STAIRS.setValue(StairBlock.FACING, face));
+            }
+        }
+        for (int dx = -hx + 1; dx <= hx - 1; dx++) {
+            for (int dz = -hz + 1; dz <= hz - 1; dz++) {
+                set(level, o, cx + dx, 10, cz + dz, DARK_OAK_PLANK);
+            }
+        }
+        for (int dx = -3; dx <= 3; dx++) {
+            set(level, o, cx + dx, 11, cz, DARK_OAK_SLAB);
+        }
+        // 北侧砖烟囱
+        for (int dy = 1; dy <= 10; dy++) {
+            set(level, o, cx - 3, dy, cz - 3, Blocks.BRICKS.defaultBlockState());
+        }
+        set(level, o, cx - 3, 11, cz - 3, Blocks.CAMPFIRE.defaultBlockState());
+
+        // 主厅陈设：长桌、书柜、壁炉、箱子、地毯和靠墙爬梯
+        for (int dx = -2; dx <= 2; dx++) {
+            set(level, o, cx + dx, 1, cz, FENCE);
+            set(level, o, cx + dx, 2, cz, OAK_SLAB);
+        }
+        set(level, o, cx - 3, 1, cz, OAK_STAIRS.setValue(StairBlock.FACING, Direction.EAST));
+        set(level, o, cx + 3, 1, cz, OAK_STAIRS.setValue(StairBlock.FACING, Direction.WEST));
+        for (int dz = -2; dz <= 2; dz++) {
+            set(level, o, cx - 5, 1, cz + dz, BOOKSHELF);
+        }
+        set(level, o, cx - 4, 1, cz - 2, FURNACE);
+        set(level, o, cx - 4, 1, cz + 2, CHEST);
+        set(level, o, cx, 1, cz - 2, WHITE_CARPET);
+        set(level, o, cx + 2, 1, cz - 2, POTTED_POPPY);
+        for (int dy = 1; dy <= 4; dy++) {
+            set(level, o, cx - 5, dy, cz,
+                    Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
+        }
+        // 二层卧室
+        bed(level, o, cx - 2, 5, cz - 1, Direction.SOUTH);
+        bed(level, o, cx + 2, 5, cz + 1, Direction.NORTH);
+        set(level, o, cx + 4, 5, cz - 1, BOOKSHELF);
+        set(level, o, cx + 4, 5, cz + 1, CHEST);
+        set(level, o, cx, 5, cz, WHITE_CARPET);
+    }
+
+    /** 前庭喷泉：5×5 石沿、3×3 水面，中央石柱顶灯。 */
+    private static void manorFountain(ServerLevel level, BlockPos o, int cx, int cz) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                set(level, o, cx + dx, 0, cz + dz, edge ? STONE_BRICK : WATER);
+            }
+        }
+        set(level, o, cx, 1, cz, STONE_BRICK);
+        set(level, o, cx, 2, cz, LAMP);
+        for (int s = -1; s <= 1; s += 2) {
+            set(level, o, cx + s * 2, 1, cz, SLAB);
+            set(level, o, cx, 1, cz + s * 2, SLAB);
+        }
+    }
+
+    /** 南侧马车房：7×3 深橡木小屋，门朝东，里面放干草、木桶和炼药锅。 */
+    private static void coachHouse(ServerLevel level, BlockPos o, int cx, int cz) {
+        int hx = 3;
+        int hz = 1;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                boolean edge = Math.abs(dx) == hx || Math.abs(dz) == hz;
+                set(level, o, cx + dx, 0, cz + dz, edge ? COBBLESTONE : COARSE_DIRT);
+                if (!edge) {
+                    continue;
+                }
+                boolean door = dx == hx && dz == 0;
+                for (int dy = 1; dy <= 3; dy++) {
+                    if (door && dy <= 2) {
+                        continue;
+                    }
+                    set(level, o, cx + dx, dy, cz + dz,
+                            Math.abs(dx) == hx && Math.abs(dz) == hz ? DARK_OAK_LOG : DARK_OAK_PLANK);
+                }
+            }
+        }
+        for (int dx = -hx - 1; dx <= hx + 1; dx++) {
+            for (int dz = -hz - 1; dz <= hz + 1; dz++) {
+                set(level, o, cx + dx, 4, cz + dz, DARK_OAK_PLANK);
+            }
+        }
+        set(level, o, cx - 2, 1, cz, HAY);
+        set(level, o, cx - 2, 2, cz, HAY);
+        set(level, o, cx + 1, 1, cz, BARREL);
+        set(level, o, cx + 2, 1, cz, CAULDRON);
+    }
+
+    /** 南侧菜园：三行成熟作物，中间留一格水渠。 */
+    private static void estateCrops(ServerLevel level, BlockPos o, int cx, int cz) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0) {
+                    set(level, o, cx + dx, 0, cz + dz, WATER);
+                    continue;
+                }
+                set(level, o, cx + dx, 0, cz + dz, FARMLAND);
+                set(level, o, cx + dx, 1, cz + dz,
+                        dz == 0 ? WHEAT : (dz > 0 ? CARROTS : POTATOES));
+            }
+        }
+        set(level, o, cx - 2, 1, cz + 2, COMPOSTER);
+        set(level, o, cx + 2, 1, cz + 2, BARREL);
+    }
+
+    /** 东侧蜂场：围栏、蜂箱、花圃和一张小长椅，给庄园添点活气。 */
     private static void villageApiary(ServerLevel level, BlockPos o, int cx, int cz) {
         int hx = 3;
         int hz = 3;
@@ -1490,10 +1675,10 @@ public final class HubBuilder {
         for (int dx = 25; dx <= 26; dx++) {
             set(level, o, dx, 0, cz, DIRT_PATH);
         }
-        signPost(level, o, cx, 1, cz + hz + 2, 8, "村中蜂场", "蜂蜜 · 授粉");
+        signPost(level, o, cx, 1, cz + hz + 2, 8, "庄园中蜂场", "蜂蜜 · 授粉");
     }
 
-    /** 西侧村南草坪：草地、野餐桌、长椅、花边和四盏灯，给村子留一块空地。 */
+    /** 西侧庄园南草坪：草地、野餐桌、长椅、花边和四盏灯，给庄园留一块空地。 */
     private static void villageGreen(ServerLevel level, BlockPos o, int cx, int cz) {
         int hx = 5;
         int hz = 3;
@@ -1523,7 +1708,7 @@ public final class HubBuilder {
         for (int dx = cx + 5; dx <= cx + 8; dx++) {
             set(level, o, dx, 0, cz, DIRT_PATH);
         }
-        signPost(level, o, cx, 1, cz + hz + 2, 8, "村南草坪", "野餐 · 歇脚");
+        signPost(level, o, cx, 1, cz + hz + 2, 8, "庄园南草坪", "野餐 · 歇脚");
     }
 
     /** 5×3 野餐桌：四根木腿、两块桌面、南北两条长椅。 */
@@ -1566,9 +1751,9 @@ public final class HubBuilder {
             set(level, o, cx + dx, 2, cz, OAK_PLANK);
             set(level, o, cx + dx, 3, cz, OAK_PLANK);
         }
-        wallSign(level, o, cx - 1, 2, cz + 1, Direction.SOUTH, "村中告示", "北：跑酷塔", "南：主厅");
+        wallSign(level, o, cx - 1, 2, cz + 1, Direction.SOUTH, "庄园中告示", "北：跑酷塔", "南：主厅");
         wallSign(level, o, cx, 2, cz + 1, Direction.SOUTH, "西：刷怪厅", "东：决斗场", "商店按 B");
-        wallSign(level, o, cx + 1, 2, cz + 1, Direction.SOUTH, "村落地图", "北门内自取", "老存档 /ehhub build");
+        wallSign(level, o, cx + 1, 2, cz + 1, Direction.SOUTH, "庄园地图", "北门内自取", "老存档 /ehhub build");
     }
 
     private static BlockState flowerFor(int seed) {
@@ -1581,7 +1766,7 @@ public final class HubBuilder {
         };
     }
 
-    /** 村庄 2.2 的活物：八个有职业的村民和牧场里的牛羊鸡。 */
+    /** 庄园 2.2 的活物：八个有职业的庄园居民和牧场里的牛羊鸡。 */
     private static void villageLife(ServerLevel level, BlockPos o) {
         AABB area = new AABB(o.getX() - 70, o.getY() - 6, o.getZ() - 70,
                 o.getX() + 70, o.getY() + 30, o.getZ() + 70);
@@ -1603,7 +1788,9 @@ public final class HubBuilder {
         spawnVillager(level, o, 12, 40, 1, "屠夫·快刀", VillagerProfession.BUTCHER);
         spawnVillager(level, o, -26, -40, 1, "教士·白袍", VillagerProfession.CLERIC);
         spawnVillager(level, o, 4, -13, 1, "制图师·罗盘", VillagerProfession.CARTOGRAPHER);
-        spawnVillager(level, o, -54, 59, 1, "农夫·麦垛", VillagerProfession.FARMER);
+        spawnVillager(level, o, -59, 53, 1, "庄园主·槐序", VillagerProfession.NONE);
+        spawnVillager(level, o, -47, 51, 1, "管家·银匙", VillagerProfession.LIBRARIAN);
+        spawnVillager(level, o, -46, 58, 1, "园丁·青藤", VillagerProfession.FARMER);
         spawnAnimal(level, o, new Cow(EntityType.COW, level), 9, 39);
         spawnAnimal(level, o, new Cow(EntityType.COW, level), 15, 39);
         spawnAnimal(level, o, new Sheep(EntityType.SHEEP, level), 9, 42);
@@ -1611,7 +1798,7 @@ public final class HubBuilder {
         spawnAnimal(level, o, new Sheep(EntityType.SHEEP, level), 15, 42);
         spawnAnimal(level, o, new Chicken(EntityType.CHICKEN, level), 10, 38);
         spawnAnimal(level, o, new Chicken(EntityType.CHICKEN, level), 14, 38);
-        spawnAnimal(level, o, new Cow(EntityType.COW, level), -57, 60);
+        spawnAnimal(level, o, new Cow(EntityType.COW, level), -48, 58);
     }
 
     private static void spawnVillager(ServerLevel level, BlockPos o, int dx, int dz, int dy,
@@ -1634,7 +1821,7 @@ public final class HubBuilder {
         level.addFreshEntity(animal);
     }
 
-    /** 四个外村门：石柱、木梁、深色橡木雨檐、灯笼和红旗。 */
+    /** 四个外庄园门：石柱、木梁、深色橡木雨檐、灯笼和红旗。 */
     private static void villageGates(ServerLevel level, BlockPos o) {
         outerGate(level, o, 0, -88, true);
         outerGate(level, o, 0, 88, true);
@@ -1664,7 +1851,7 @@ public final class HubBuilder {
             }
             set(level, o, cx - 2, 6, cz, LANTERN);
             set(level, o, cx + 2, 6, cz, LANTERN);
-            signPost(level, o, cx + 4, 1, cz + 3, 8, "决斗场村", gateName);
+            signPost(level, o, cx + 4, 1, cz + 3, 8, "决斗场庄园", gateName);
         } else {
             for (int dz = -4; dz <= 4; dz++) {
                 set(level, o, cx, 6, cz + dz, SPRUCE);
@@ -1672,7 +1859,7 @@ public final class HubBuilder {
             }
             set(level, o, cx, 6, cz - 2, LANTERN);
             set(level, o, cx, 6, cz + 2, LANTERN);
-            signPost(level, o, cx + 3, 1, cz + 4, 8, "决斗场村", gateName);
+            signPost(level, o, cx + 3, 1, cz + 4, 8, "决斗场庄园", gateName);
         }
     }
 
@@ -1696,8 +1883,8 @@ public final class HubBuilder {
 
     /** 街边细节：路口指路牌、门口花圃和集市边的干草堆。 */
     private static void villageDetails(ServerLevel level, BlockPos o) {
-        signPost(level, o, 6, 1, -18, 8, "决斗场村", "北：跑酷塔", "南：迷宫", "东：决斗场");
-        signPost(level, o, -6, 1, -18, 8, "决斗场村", "西：刷怪厅", "北：靶场", "南：主厅");
+        signPost(level, o, 6, 1, -18, 8, "决斗场庄园", "北：跑酷塔", "南：迷宫", "东：决斗场");
+        signPost(level, o, -6, 1, -18, 8, "决斗场庄园", "西：刷怪厅", "北：靶场", "南：主厅");
         signPost(level, o, -34, 1, -40, 8, "西街", "西：两层民居", "东：钟楼");
         signPost(level, o, 34, 1, -40, 8, "东街", "东：钟楼", "西：主厅");
         signPost(level, o, -33, 1, 41, 8, "池塘", "西：池塘", "东：面包房");
@@ -1752,7 +1939,7 @@ public final class HubBuilder {
     }
 
     // ------------------------------------------------------------------
-    // 村落导览地图：主厅北墙 2×2 展示框 + 自取总图
+    // 庄园导览地图：主厅北墙 2×2 展示框 + 自取总图
     // ------------------------------------------------------------------
 
     private static void mapWall(ServerLevel level, BlockPos o) {
@@ -1768,7 +1955,7 @@ public final class HubBuilder {
         frame(level, o, 5, 5, -15, createVillageMap(level, o, -32, 32, (byte) 0));
         frame(level, o, 6, 5, -15, createVillageMap(level, o, 32, 32, (byte) 0));
 
-        wallSign(level, o, 5, 4, -15, Direction.SOUTH, "村落导览图", "北：跑酷塔  南：迷宫");
+        wallSign(level, o, 5, 4, -15, Direction.SOUTH, "庄园导览图", "北：跑酷塔  南：迷宫");
 
         // 入口箱子放一张可带走的总图 + 指南针
         set(level, o, 8, 1, -14, CHEST);
@@ -1777,7 +1964,7 @@ public final class HubBuilder {
             chest.setItem(0, createVillageMap(level, o, 0, 0, (byte) 1));
             chest.setItem(1, new ItemStack(Items.COMPASS));
         }
-        wallSign(level, o, 8, 2, -15, Direction.SOUTH, "村落地图", "自取 · 按 B 商店");
+        wallSign(level, o, 8, 2, -15, Direction.SOUTH, "庄园地图", "自取 · 按 B 商店");
     }
 
     private static void frame(ServerLevel level, BlockPos o, int dx, int dy, int dz, ItemStack stack) {
@@ -1803,7 +1990,7 @@ public final class HubBuilder {
     }
 
     /**
-     * 生成一张带村庄平面图的地图。scale 0 一格等于 1 方块，scale 1 一格等于 2 方块。
+     * 生成一张带庄园平面图的地图。scale 0 一格等于 1 方块，scale 1 一格等于 2 方块。
      * 地图颜色直接写进 MapItemSavedData，展示框和玩家手持都能看到同一张图。
      */
     private static ItemStack createVillageMap(ServerLevel level, BlockPos o, int centerDx, int centerDz, byte scale) {
@@ -1851,14 +2038,17 @@ public final class HubBuilder {
         if (Math.abs(dx - 48) <= 8 && Math.abs(dz - 48) <= 4) {
             return C_YELLOW;
         }
-        // 西南角西郊农庄：谷仓棕色，麦田黄绿色
-        if (dx >= -62 && dx <= -46 && dz >= 47 && dz <= 61) {
-            if (dx >= -58 && dx <= -50 && dz >= 50 && dz <= 58) {
+        // 西南角西郊庄园：主楼棕色、前庭橙色、菜园黄绿色
+        if (dx >= -63 && dx <= -41 && dz >= 44 && dz <= 60) {
+            if (dx >= -61 && dx <= -49 && dz >= 47 && dz <= 55) {
                 return C_BROWN;
+            }
+            if (dx >= -48 && dx <= -41 && dz >= 46 && dz <= 59) {
+                return C_ORANGE;
             }
             return C_LIME;
         }
-        // 新增的村庄生活设施
+        // 新增的庄园生活设施
         if (dx >= -40 && dx <= -32 && dz >= 22 && dz <= 30) {
             return C_YELLOW;
         }
@@ -1910,7 +2100,7 @@ public final class HubBuilder {
         if (Math.abs(Math.abs(dx) - 22) <= 3 && Math.abs(Math.abs(dz) - 8) <= 3) {
             return C_RED;
         }
-        // 村庄 2.4：东侧蜂场与东北草坪
+        // 庄园 2.4：东侧蜂场与东北草坪
         if (dx >= 27 && dx <= 33 && dz >= 5 && dz <= 11) {
             return C_LIME;
         }
@@ -1998,7 +2188,7 @@ public final class HubBuilder {
                 }
             }
         }
-        // 北墙西侧的传送牌：右键直接去村里主要位置
+        // 北墙西侧的传送牌：右键直接去庄园里主要位置
         VillageTeleport.build(level, o);
     }
 
@@ -2103,11 +2293,11 @@ public final class HubBuilder {
     public static void parkour(ServerLevel level, BlockPos o) {
         int cz = HubZones.PARK_CZ;
         int h = HubZones.PARK_HALF;
-        // 只清跑酷区：/ehhub parkour 可以单独重修塔，不会动村里的箱子和建筑。
+        // 只清跑酷区：/ehhub parkour 可以单独重修塔，不会动庄园里的箱子和建筑。
         clearBox(level, o, -h - 2, cz - h - 2, h + 2, cz + h + 2, HubZones.PARK_TOP + 4);
         floor(level, o, -h, cz - h, h, cz + h, GRASS);
 
-        // 入口小广场与起点台：从南侧村路走进来，先站上 5×5 云杉台。
+        // 入口小广场与起点台：从南侧庄园路走进来，先站上 5×5 云杉台。
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -44; dz <= -42; dz++) {
                 set(level, o, dx, 0, dz, DIRT_PATH);
@@ -2128,7 +2318,7 @@ public final class HubBuilder {
         parkourFinish(level, o);
         parkourPrecision(level, o);
 
-        // 四角云杉原木做塔框，顶上各压一盏灯：从村里看就是一座有边界的塔。
+        // 四角云杉原木做塔框，顶上各压一盏灯：从庄园里看就是一座有边界的塔。
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
                 int x = sx * 9;
@@ -2309,7 +2499,7 @@ public final class HubBuilder {
             }
         }
 
-        // 入口开在北墙正中，朝村子方向；挖成 3 格高，顶部仍有玻璃压着不能翻墙
+        // 入口开在北墙正中，朝庄园方向；挖成 3 格高，顶部仍有玻璃压着不能翻墙
         for (int dy = 1; dy <= 3; dy++) {
             set(level, o, 0, dy, cz - h, AIR);
         }
@@ -2380,7 +2570,7 @@ public final class HubBuilder {
     }
 
     /**
-     * 自适应选址：扫描场地范围内最高的地形点，把村落架在它上方一格。
+     * 自适应选址：扫描场地范围内最高的地形点，把庄园架在它上方一格。
      * 山、树、水面都能直接吃下去，不用玩家自己找平地。
      */
     public static BlockPos chooseOrigin(ServerLevel level, BlockPos center, int radius) {

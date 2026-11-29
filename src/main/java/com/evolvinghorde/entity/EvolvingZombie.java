@@ -630,7 +630,7 @@ public class EvolvingZombie extends Zombie {
     @Override
     public void die(DamageSource source) {
         if (!this.level().isClientSide && this.genome != null && this.level() instanceof ServerLevel serverLevel) {
-            // 村落里的陪练（刷怪厅 / 1v1 决斗）默认不入世界基因池：它们只是按档位生成的对手，
+            // 庄园里的陪练（刷怪厅 / 1v1 决斗）默认不入世界基因池：它们只是按档位生成的对手，
             // 写回去等于让"练习赛"污染野外血统，玩家刷得越多野外越怪。
             // hub.hall.learn 可以单独放开刷怪厅（想做"边打边长"的养蛊厅就打开它），1v1 永远不写回。
             boolean duel = this.getPersistentData().getBoolean("EH_Duel");

@@ -4,7 +4,7 @@ import com.evolvinghorde.EHConfig;
 import net.minecraft.core.BlockPos;
 
 /**
- * 村落各分区的相对坐标。全部相对"村落原点"（origin 是地面顶层方块那一格），
+ * 庄园各分区的相对坐标。全部相对"庄园原点"（origin 是地面顶层方块那一格），
  * 建造器与判定共用这一份数字，避免建筑和判定对不上。
  *
  * 坐标系：+X 东、-X 西、+Z 南、-Z 北。
@@ -34,6 +34,11 @@ public final class HubZones {
     public static final int RANGE_HALF_Z = 4;
     public static final int RANGE_CX = 48;
     public static final int RANGE_CZ = 48;
+    /** 西郊庄园：西南外圈，23×17 地块，中心 z=52 */
+    public static final int MANOR_CX = -52;
+    public static final int MANOR_CZ = 52;
+    public static final int MANOR_HALF_X = 11;
+    public static final int MANOR_HALF_Z = 8;
 
     /** 主服务大厅中心世界坐标 */
     public static BlockPos mainCenter() {
