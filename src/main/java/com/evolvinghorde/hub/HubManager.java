@@ -285,73 +285,144 @@ public final class HubManager {
     }
 
     // ------------------------------------------------------------------
-    // 跑酷：检查点 + 登顶奖励
+    // 跑酷：固定三段路线 + 段首检查点 + 终点结算
     // ------------------------------------------------------------------
 
+    private static final String PARK_COURSE_KEY = "ehParkCourse";
     private static final String PARK_START_KEY = "ehParkStart";
-    private static final String PARK_BEST_KEY = "ehParkBest";
-    private static final String PARK_CP_Y_KEY = "ehParkCpY";
-    private static final String PARK_CP_X_KEY = "ehParkCpX";
-    private static final String PARK_CP_Z_KEY = "ehParkCpZ";
-    private static final String PARK_CP_FEET_KEY = "ehParkCpFeet";
+    private static final String PARK_CP_SLOT_KEY = "ehParkCpSlot";
+    private static final String PARK_FALLS_KEY = "ehParkFalls";
+    private static final String PARK_BEST_MS_KEY = "ehParkBestMs";
+    /** 旧版按秒记录的成绩键，只用于赛道换版时判断"要不要提示旧纪录作废"。 */
+    private static final String PARK_OLD_BEST_KEY = "ehParkBest";
 
     private static void tickParkour(ServerLevel level, HubData hub) {
+        BlockPos origin = hub.origin();
         for (ServerPlayer p : level.players()) {
-            boolean inPark = HubZones.inPark(p.getX(), p.getZ());
             CompoundTag data = p.getPersistentData();
+
+            // 赛道从 6 跳随机塔换成 14 跳固定塔：旧成绩不再有效，避免旧纪录永远打不破。
+            if (data.getInt(PARK_COURSE_KEY) != ParkourCourse.VERSION) {
+                boolean hadRecord = data.contains(PARK_BEST_MS_KEY) || data.contains(PARK_OLD_BEST_KEY);
+                data.putInt(PARK_COURSE_KEY, ParkourCourse.VERSION);
+                data.putLong(PARK_START_KEY, 0L);
+                data.putInt(PARK_CP_SLOT_KEY, 0);
+                data.putInt(PARK_FALLS_KEY, 0);
+                data.remove(PARK_BEST_MS_KEY);
+                data.remove(PARK_OLD_BEST_KEY);
+                if (hadRecord) {
+                    p.displayClientMessage(Component.literal("跑酷赛道已重修，旧纪录作废"), true);
+                }
+            }
+
+            boolean inPark = HubZones.inPark(p.getX(), p.getZ());
             long start = data.getLong(PARK_START_KEY);
             if (!inPark) {
                 if (start != 0L) {
                     data.putLong(PARK_START_KEY, 0L);
-                    data.putInt(PARK_CP_Y_KEY, 0);
+                    data.putInt(PARK_CP_SLOT_KEY, 0);
+                    data.putInt(PARK_FALLS_KEY, 0);
                     p.displayClientMessage(Component.literal("离开跑酷塔，计时取消"), true);
                 }
                 continue;
             }
-            int relY = (int) (p.getY() - hub.origin().getY());
+
             if (start == 0L) {
-                if (relY <= 3) {
+                // 只有真正站上 5×5 起点台才开始；在塔底随便走一圈不会再误触计时。
+                if (ParkourCourse.onStart(p, origin)) {
                     data.putLong(PARK_START_KEY, level.getGameTime());
-                    data.putInt(PARK_CP_Y_KEY, 0);
+                    data.putInt(PARK_CP_SLOT_KEY, 0);
+                    data.putInt(PARK_FALLS_KEY, 0);
+                    p.displayClientMessage(Component.literal(
+                            "跑酷开始 · 3 段 14 跳 · 掉下回段首检查点"), true);
                 }
                 continue;
             }
-            int cpY = data.getInt(PARK_CP_Y_KEY);
-            // 每爬高 4 格记一次检查点：掉下去只回到这里，计时照走（罚的是时间，不是命）。
-            if (relY >= cpY + 4) {
-                data.putInt(PARK_CP_Y_KEY, relY);
-                data.putDouble(PARK_CP_X_KEY, p.getX());
-                data.putDouble(PARK_CP_Z_KEY, p.getZ());
-                data.putDouble(PARK_CP_FEET_KEY, p.getY());
-            } else if (cpY >= 4 && relY < cpY - 3) {
-                p.teleportTo(level, data.getDouble(PARK_CP_X_KEY), data.getDouble(PARK_CP_FEET_KEY),
-                        data.getDouble(PARK_CP_Z_KEY), p.getYRot(), p.getXRot());
-                p.displayClientMessage(Component.literal("回到检查点（计时继续）"), true);
+
+            // 先判终点：必须站在金台上，不能用"爬到 12 格高"混过去。
+            if (ParkourCourse.onFinish(p, origin)) {
+                completeParkour(p, level, data, start);
                 continue;
             }
-            if (relY < 12) {
-                continue;
+
+            // 检查点只在每段第一块平台记录；记录的是平台中心，不是玩家脚下的边缘。
+            int cpSlot = data.getInt(PARK_CP_SLOT_KEY);
+            int hitSlot = ParkourCourse.checkpointAt(p, origin);
+            if (hitSlot > cpSlot) {
+                data.putInt(PARK_CP_SLOT_KEY, hitSlot);
+                cpSlot = hitSlot;
+                ParkourCourse.Step cp = ParkourCourse.checkpoint(cpSlot);
+                if (cp != null) {
+                    p.displayClientMessage(Component.literal(
+                            "检查点 " + cpSlot + "/" + ParkourCourse.CHECKPOINT_COUNT + " · " + cp.stage.label), true);
+                }
             }
-            int secs = (int) ((level.getGameTime() - start) / 20L);
-            data.putLong(PARK_START_KEY, 0L);
-            data.putInt(PARK_CP_Y_KEY, 0);
-            int best = data.getInt(PARK_BEST_KEY);
-            int reward = 0;
-            if (best <= 0) {
-                reward = EHConfig.parkReward();
-                data.putInt(PARK_BEST_KEY, secs);
-                p.displayClientMessage(Component.literal("跑酷完成 " + secs + " 秒，首次登顶 +" + reward + " 金币"), true);
-            } else if (secs < best) {
-                reward = EHConfig.parkRecordBonus();
-                data.putInt(PARK_BEST_KEY, secs);
-                p.displayClientMessage(Component.literal("跑酷完成 " + secs + " 秒，新纪录 +" + reward + " 金币"), true);
-            } else {
-                p.displayClientMessage(Component.literal("跑酷完成 " + secs + " 秒（最好 " + best + " 秒）"), true);
-            }
-            if (reward > 0) {
-                ArenaManager.credit(p, reward, false);
+
+            ParkourCourse.Step cp = ParkourCourse.checkpoint(cpSlot);
+            double cpFeet = cp == null
+                    ? origin.getY() + ParkourCourse.START_Y + 1.0D
+                    : origin.getY() + cp.feetY();
+            // 掉到地面，或比当前段首低 2 格以上，就回检查点；计时继续。
+            if (p.getY() <= origin.getY() + 1.05D || p.getY() < cpFeet - 2.0D) {
+                int falls = data.getInt(PARK_FALLS_KEY) + 1;
+                data.putInt(PARK_FALLS_KEY, falls);
+                if (cp == null) {
+                    p.teleportTo(level, ParkourCourse.startX(origin), ParkourCourse.startY(origin),
+                            ParkourCourse.startZ(origin), p.getYRot(), p.getXRot());
+                } else {
+                    p.teleportTo(level, ParkourCourse.spawnX(origin, cp), ParkourCourse.spawnY(origin, cp),
+                            ParkourCourse.spawnZ(origin, cp), p.getYRot(), p.getXRot());
+                }
+                p.resetFallDistance();
+                p.setDeltaMovement(0, 0, 0);
+                String where = cp == null ? "起点" : "检查点 " + cpSlot + "/" + ParkourCourse.CHECKPOINT_COUNT;
+                p.displayClientMessage(Component.literal(
+                        "回到" + where + "（计时继续，失误 " + falls + " 次）"), true);
             }
         }
+    }
+
+    private static void completeParkour(ServerPlayer p, ServerLevel level, CompoundTag data, long start) {
+        long elapsedTicks = Math.max(1L, level.getGameTime() - start);
+        long millis = elapsedTicks * 50L;
+        int falls = data.getInt(PARK_FALLS_KEY);
+        long best = data.getLong(PARK_BEST_MS_KEY);
+        int reward;
+        String tag;
+        if (best <= 0L) {
+            reward = EHConfig.parkReward();
+            data.putLong(PARK_BEST_MS_KEY, millis);
+            tag = "首次登顶";
+        } else if (millis < best) {
+            reward = EHConfig.parkRecordBonus();
+            data.putLong(PARK_BEST_MS_KEY, millis);
+            tag = "新纪录（原 " + ParkourCourse.formatTime(best) + " 秒）";
+        } else {
+            reward = EHConfig.parkClearBonus();
+            tag = "普通完赛（最好 " + ParkourCourse.formatTime(best) + " 秒）";
+        }
+
+        data.putLong(PARK_START_KEY, 0L);
+        data.putInt(PARK_CP_SLOT_KEY, 0);
+        data.putInt(PARK_FALLS_KEY, 0);
+
+        String fault = falls == 0 ? "无失误" : "失误 " + falls + " 次";
+        String time = ParkourCourse.formatTime(millis);
+        p.displayClientMessage(Component.literal(
+                "跑酷完成 " + time + " 秒 · " + fault + " · " + tag
+                        + (reward > 0 ? " +" + reward + " 金币" : "")), true);
+        if (reward > 0) {
+            ArenaManager.credit(p, reward, false);
+        }
+    }
+
+    /** 供 /ehhub info 显示；换赛道版本后旧成绩直接视为没有。 */
+    public static long parkourBestMillis(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        if (data.getInt(PARK_COURSE_KEY) != ParkourCourse.VERSION) {
+            return 0L;
+        }
+        return data.getLong(PARK_BEST_MS_KEY);
     }
 
     // ------------------------------------------------------------------

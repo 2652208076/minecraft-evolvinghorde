@@ -19,7 +19,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 村落命令：/ehhub build | mode | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
+ * 村落命令：/ehhub build | maze | parkour | mode | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
  *
  * 单独一个根命令名，不去挤 /evolvinghorde：老命令的行为一点没动，
  * 装了这个模组但不开村落的人不会看到新东西。
@@ -38,6 +38,8 @@ public final class HubCommands {
                         .executes(ctx -> build(ctx.getSource())))
                 .then(Commands.literal("maze")
                         .executes(ctx -> maze(ctx.getSource())))
+                .then(Commands.literal("parkour")
+                        .executes(ctx -> parkour(ctx.getSource())))
                 .then(Commands.literal("hall")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.argument("tier", IntegerArgumentType.integer(1, 5))
@@ -93,6 +95,21 @@ public final class HubCommands {
         }
         HubBuilder.maze(level, hub.origin());
         source.sendSuccess(() -> Component.literal("迷宫已按新布局重铺：入口朝村子（北），单路径、有顶"), true);
+        return 1;
+    }
+
+    private static int parkour(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        HubData hub = HubData.get(level);
+        if (!hub.built) {
+            source.sendFailure(Component.literal("先 /ehhub build 把村子建出来"));
+            return 0;
+        }
+        HubBuilder.parkour(level, hub.origin());
+        source.sendSuccess(() -> Component.literal(
+                "跑酷塔已重修：3 段 14 跳，段首检查点，终点金台结算；首次 +"
+                        + EHConfig.parkReward() + "，破纪录 +" + EHConfig.parkRecordBonus()
+                        + "，普通完赛 +" + EHConfig.parkClearBonus()), true);
         return 1;
     }
 
@@ -161,6 +178,8 @@ public final class HubCommands {
         if (player != null) {
             ArenaData arena = ArenaData.get(level);
             sb.append("金币 ").append(arena.coins(player)).append("，决斗等级 ").append(HubManager.duelLevel(player)).append("\n");
+            long parkMs = HubManager.parkourBestMillis(player);
+            sb.append("跑酷最佳 ").append(parkMs > 0 ? ParkourCourse.formatTime(parkMs) + " 秒" : "暂无").append("\n");
             for (String attr : Perks.ATTRS) {
                 sb.append(Perks.name(attr)).append(" ").append(Perks.level(player, attr))
                         .append("/").append(Perks.maxLevel(attr)).append("  ");

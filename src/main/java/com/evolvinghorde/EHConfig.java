@@ -118,6 +118,7 @@ public final class EHConfig {
     // ---------------- 跑酷 / 靶场 / 迷宫 ----------------
     public static final ForgeConfigSpec.IntValue PARK_REWARD;
     public static final ForgeConfigSpec.IntValue PARK_RECORD_BONUS;
+    public static final ForgeConfigSpec.IntValue PARK_CLEAR_BONUS;
     public static final ForgeConfigSpec.IntValue RANGE_COMBO_WINDOW;
     public static final ForgeConfigSpec.IntValue RANGE_COMBO_MAX;
     public static final ForgeConfigSpec.IntValue MAZE_COOLDOWN;
@@ -279,8 +280,9 @@ public final class EHConfig {
                 .defineInRange("streakCap", 4, 0, 50);
 
         b.comment("跑酷 / 靶场 / 迷宫：休闲区的产出节奏").push("side");
-        PARK_REWARD = b.comment("跑酷首次登顶的金币").defineInRange("parkReward", 30, 0, 500);
-        PARK_RECORD_BONUS = b.comment("每次刷新个人纪录的金币").defineInRange("parkRecordBonus", 15, 0, 500);
+        PARK_REWARD = b.comment("跑酷首次登顶的金币（3 段 14 跳）").defineInRange("parkReward", 40, 0, 500);
+        PARK_RECORD_BONUS = b.comment("刷新个人纪录的金币").defineInRange("parkRecordBonus", 20, 0, 500);
+        PARK_CLEAR_BONUS = b.comment("没破纪录时每次完赛的金币，给重复挑战一点保底").defineInRange("parkClearBonus", 5, 0, 500);
         RANGE_COMBO_WINDOW = b.comment("靶场连击的有效间隔（tick）：超过这个时间没命中就断连")
                 .defineInRange("rangeComboWindow", 100, 20, 600);
         RANGE_COMBO_MAX = b.comment("连击最多加多少金币（每次命中固定 1 金币之外再加这么多）")
@@ -585,11 +587,15 @@ public final class EHConfig {
     }
 
     public static int parkReward() {
-        return safe(() -> PARK_REWARD.get(), 30);
+        return safe(() -> PARK_REWARD.get(), 40);
     }
 
     public static int parkRecordBonus() {
-        return safe(() -> PARK_RECORD_BONUS.get(), 15);
+        return safe(() -> PARK_RECORD_BONUS.get(), 20);
+    }
+
+    public static int parkClearBonus() {
+        return safe(() -> PARK_CLEAR_BONUS.get(), 5);
     }
 
     public static int rangeComboWindow() {

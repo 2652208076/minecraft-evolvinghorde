@@ -216,8 +216,7 @@ public final class HubBuilder {
                 HubZones.HALL_CX + HubZones.HALL_HALF + 3, HubZones.HALL_HALF + 3, h);
         int r = EHConfig.duelRadius();
         clearBox(level, o, HubZones.DUEL_CX - r - 3, -r - 3, HubZones.DUEL_CX + r + 3, r + 3, h);
-        clearBox(level, o, -HubZones.PARK_HALF - 3, HubZones.PARK_CZ - HubZones.PARK_HALF - 3,
-                HubZones.PARK_HALF + 3, HubZones.PARK_CZ + HubZones.PARK_HALF + 3, HubZones.PARK_TOP + 4);
+        // 跑酷塔由 parkour() 自己清区，/ehhub parkour 可以只重铺这一块，不碰村子。
         clearBox(level, o, -HubZones.MAZE_HALF - 2, HubZones.MAZE_CZ - HubZones.MAZE_HALF - 2,
                 HubZones.MAZE_HALF + 2, HubZones.MAZE_CZ + HubZones.MAZE_HALF + 2, h);
         clearBox(level, o, HubZones.RANGE_CX - HubZones.RANGE_HALF_X - 2, HubZones.RANGE_CZ - HubZones.RANGE_HALF_Z - 2,
@@ -2101,49 +2100,105 @@ public final class HubBuilder {
     // 跑酷塔
     // ------------------------------------------------------------------
 
-    private static void parkour(ServerLevel level, BlockPos o) {
+    public static void parkour(ServerLevel level, BlockPos o) {
         int cz = HubZones.PARK_CZ;
         int h = HubZones.PARK_HALF;
+        // 只清跑酷区：/ehhub parkour 可以单独重修塔，不会动村里的箱子和建筑。
+        clearBox(level, o, -h - 2, cz - h - 2, h + 2, cz + h + 2, HubZones.PARK_TOP + 4);
         floor(level, o, -h, cz - h, h, cz + h, GRASS);
-        // 起点平台
+
+        // 入口小广场与起点台：从南侧村路走进来，先站上 5×5 云杉台。
         for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = 0; dz <= 4; dz++) {
-                set(level, o, dx, 1, cz + h - 2 - dz, SPRUCE);
+            for (int dz = -44; dz <= -42; dz++) {
+                set(level, o, dx, 0, dz, DIRT_PATH);
             }
         }
-        Random rnd = new Random(o.hashCode() * 31L + 7L);
-        int dy = 2;
-        int dx = -2;
-        int dz = cz + h - 7;
-        for (int step = 0; step < 8; step++) {
-            dx = Math.max(-h + 2, Math.min(h - 2, dx + rnd.nextInt(6) - 3));
-            dz = cz + (dz - cz) - 4 + rnd.nextInt(3) - 1;
-            for (int a = -1; a <= 1; a++) {
-                for (int b = -1; b <= 1; b++) {
-                    set(level, o, dx + a, dy, dz + b, SPRUCE);
-                }
-            }
-            // 每两段平台中心嵌一盏海晶灯：既是落脚点提示，也是"检查点"的视觉标记
-            if (step % 2 == 0) {
-                set(level, o, dx, dy, dz, LAMP);
-            }
-            dy += 2;
-        }
-        // 终点：金块台 + 海晶灯
-        for (int a = -2; a <= 2; a++) {
-            for (int b = -2; b <= 2; b++) {
-                set(level, o, dx + a, dy, dz + b, Blocks.GOLD_BLOCK.defaultBlockState());
+        for (int dx = -ParkourCourse.START_HALF; dx <= ParkourCourse.START_HALF; dx++) {
+            for (int dz = -ParkourCourse.START_HALF; dz <= ParkourCourse.START_HALF; dz++) {
+                set(level, o, ParkourCourse.START_CX + dx, ParkourCourse.START_Y,
+                        ParkourCourse.START_CZ + dz, SPRUCE);
             }
         }
-        set(level, o, dx, dy + 1, dz, LAMP);
-        // 塔基四角云杉原木
+        set(level, o, ParkourCourse.START_CX, ParkourCourse.START_Y, ParkourCourse.START_CZ, LAMP);
+        parkourGate(level, o);
+
+        for (ParkourCourse.Step step : ParkourCourse.STEPS) {
+            parkourPlatform(level, o, step);
+        }
+        parkourFinish(level, o);
+
+        // 四角云杉原木做塔框，顶上各压一盏灯：从村里看就是一座有边界的塔。
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
+                int x = sx * (h - 1);
+                int z = cz + sz * (h - 1);
                 for (int y = 1; y <= HubZones.PARK_TOP; y++) {
-                    set(level, o, sx * (h - 1), y, cz + sz * (h - 1), SPRUCE_LOG);
+                    set(level, o, x, y, z, SPRUCE_LOG);
                 }
+                set(level, o, x, HubZones.PARK_TOP + 1, z, LAMP);
             }
         }
+    }
+
+    /** 起点门：两根云杉柱 + 横梁，横梁上挂两块木牌，进塔前先看清规则。 */
+    private static void parkourGate(ServerLevel level, BlockPos o) {
+        int gateZ = ParkourCourse.START_CZ + ParkourCourse.START_HALF + 1;
+        for (int x = -3; x <= 3; x++) {
+            for (int y = 1; y <= 3; y++) {
+                if (Math.abs(x) != 3) {
+                    continue;
+                }
+                set(level, o, x, y, gateZ, SPRUCE_LOG);
+            }
+        }
+        for (int x = -3; x <= 3; x++) {
+            set(level, o, x, 4, gateZ, SPRUCE);
+        }
+        set(level, o, 0, 3, gateZ, LANTERN);
+        wallSign(level, o, -1, 4, gateZ + 1, Direction.SOUTH,
+                "跑酷塔", "3 段 · 14 跳", "每跳升 1 格", "掉下回段首");
+        wallSign(level, o, 1, 4, gateZ + 1, Direction.SOUTH,
+                "登顶奖励", "首次 +" + EHConfig.parkReward(),
+                "破纪录 +" + EHConfig.parkRecordBonus(), "普通完赛 +" + EHConfig.parkClearBonus());
+    }
+
+    private static void parkourPlatform(ServerLevel level, BlockPos o, ParkourCourse.Step step) {
+        BlockState base = switch (step.stage) {
+            case ONE -> SPRUCE;
+            case TWO -> STONE_BRICK;
+            case THREE -> DEEPSLATE_TILE;
+        };
+        BlockState corner = switch (step.stage) {
+            case ONE -> ORANGE_TERRA;
+            case TWO -> MOSSY_STONE;
+            case THREE -> Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        };
+        for (int x = step.x1; x <= step.x2; x++) {
+            for (int z = step.z1; z <= step.z2; z++) {
+                boolean isCorner = step.widthX() == 3 && step.widthZ() == 3
+                        && (x == step.x1 || x == step.x2)
+                        && (z == step.z1 || z == step.z2);
+                set(level, o, x, step.y, z, isCorner ? corner : base);
+            }
+        }
+        if (step.checkpoint()) {
+            // 海晶灯是段首检查点的视觉标记，也是落地时的中心点。
+            set(level, o, step.lampX(), step.y, step.lampZ(), LAMP);
+        }
+    }
+
+    private static void parkourFinish(ServerLevel level, BlockPos o) {
+        for (int dx = -ParkourCourse.FINISH_HALF; dx <= ParkourCourse.FINISH_HALF; dx++) {
+            for (int dz = -ParkourCourse.FINISH_HALF; dz <= ParkourCourse.FINISH_HALF; dz++) {
+                set(level, o, ParkourCourse.FINISH_CX + dx, ParkourCourse.FINISH_Y,
+                        ParkourCourse.FINISH_CZ + dz, Blocks.GOLD_BLOCK.defaultBlockState());
+            }
+        }
+        set(level, o, ParkourCourse.FINISH_CX, ParkourCourse.FINISH_Y, ParkourCourse.FINISH_CZ, LAMP);
+        // 终点牌放在东侧边缘，避开从最后一块窄台过来的落点。
+        signPost(level, o, ParkourCourse.FINISH_CX + 2, ParkourCourse.FINISH_Y + 1,
+                ParkourCourse.FINISH_CZ, 0, "跑酷终点", "首次 +" + EHConfig.parkReward(),
+                "纪录 +" + EHConfig.parkRecordBonus(), "普通 +" + EHConfig.parkClearBonus());
     }
 
     // ------------------------------------------------------------------

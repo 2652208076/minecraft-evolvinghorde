@@ -32,7 +32,7 @@ public final class VillageTeleport {
     private static final List<Pad> PADS = List.of(
             new Pad("训练场", -12, 2, "五档僵尸", HubZones.HALL_CX, 1, 0),
             new Pad("决斗场", -10, 2, "金币 · 商店", HubZones.DUEL_CX - 12, 1, 0),
-            new Pad("跑酷塔", -8, 2, "检查点", 0, 1, HubZones.PARK_CZ + HubZones.PARK_HALF + 2),
+            new Pad("跑酷塔", -8, 2, "3 段 · 14 跳", 0, 1, ParkourCourse.START_CZ + ParkourCourse.START_HALF + 2),
             new Pad("迷宫", -6, 2, "单路径", 0, 1, HubZones.MAZE_CZ - HubZones.MAZE_HALF - 1),
             new Pad("靶场", -4, 2, "连击", HubZones.RANGE_CX, 1, HubZones.RANGE_CZ),
             new Pad("水井", -12, 4, "广场", 12, 1, -22),
