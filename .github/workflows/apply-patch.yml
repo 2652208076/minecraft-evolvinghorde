@@ -22,12 +22,8 @@ jobs:
           set -e
           base64 -d .import/payload.b64 > /tmp/payload.patch.gz
           gunzip -c /tmp/payload.patch.gz > /tmp/payload.patch
-          # 远端源码是 CRLF，补丁是 LF：先只把补丁涉及的文件统一成 LF。
-          grep '^--- a/' /tmp/payload.patch | sed 's#^--- a/##' | while read -r f; do
-            [ -f "$f" ] && sed -i 's/\r$//' "$f"
-          done
-          git apply --check /tmp/payload.patch
-          git apply /tmp/payload.patch
+          patch -p1 -d "$GITHUB_WORKSPACE" --dry-run --batch --forward --input=/tmp/payload.patch
+          patch -p1 -d "$GITHUB_WORKSPACE" --batch --forward --input=/tmp/payload.patch
           rm -rf .import
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
