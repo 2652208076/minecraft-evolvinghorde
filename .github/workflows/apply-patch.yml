@@ -1,0 +1,37 @@
+name: Apply source patch
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.import/APPLY'
+
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, '[patch-ready]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patches
+        run: |
+          set -e
+          for f in .import/payload-*.patch; do
+            echo "applying $f"
+            git apply --check "$f"
+            git apply "$f"
+          done
+          rm -rf .import
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply EvolvingHorde 0.7.19 source patch"
+          git push origin HEAD:main
+      - name: Dispatch release build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release.yml --ref main
