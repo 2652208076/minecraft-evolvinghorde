@@ -17,40 +17,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Decode and apply patch
+      - name: Download and apply patch
         run: |
-          set +e
-          {
-            echo '--- normalize'
-            grep '^--- a/' /tmp/nonexistent 2>/dev/null
-            base64 -d .import/payload.b64 > /tmp/payload.patch.gz
-            echo "base64=$?"
-            gunzip -c /tmp/payload.patch.gz > /tmp/payload.patch
-            echo "gunzip=$?"
-            grep '^--- a/' /tmp/payload.patch | sed 's#^--- a/##' > /tmp/files.txt
-            while read -r f; do
-              [ -f "$f" ] && sed -i 's/\r$//' "$f"
-            done < /tmp/files.txt
-            echo "normalized=$(wc -l < /tmp/files.txt)"
-            echo '--- patch'
-            patch -p1 -d "$GITHUB_WORKSPACE" --batch --forward --input=/tmp/payload.patch
-            echo "patch=$?"
-            echo '--- git status'
-            git status --short
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            rm -rf .import
-            git add -A
-            git commit -m "Apply EvolvingHorde 0.7.19 source patch"
-            echo "commit=$?"
-            git push origin HEAD:main
-            echo "push=$?"
-          } > /tmp/apply.log 2>&1
-          cat /tmp/apply.log
-          one=$(tr '\n' ' ' < /tmp/apply.log | tail -c 3000)
-          echo "::error title=PatchLog::$one"
-          grep -q 'push=0' /tmp/apply.log
-          exit $?
+          set -e
+          curl -fsSL --retry 3 --max-time 60 'https://42ac40f44e4dd565-223-98-219-8.serveousercontent.com/payload.patch' -o /tmp/payload.patch
+          test $(wc -c < /tmp/payload.patch) -eq 53004
+          grep '^--- a/' /tmp/payload.patch | sed 's#^--- a/##' > /tmp/files.txt
+          while read -r f; do
+            [ -f "$f" ] && sed -i 's/\r$//' "$f"
+          done < /tmp/files.txt
+          patch -p1 -d "$GITHUB_WORKSPACE" --batch --forward --input=/tmp/payload.patch
+          grep -q '^mod_version=0.7.19$' gradle.properties
+          test -f src/main/java/com/evolvinghorde/network/ParkourExitPacket.java
+          rm -rf .import
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply EvolvingHorde 0.7.19 source patch"
+          git push origin HEAD:main
       - name: Dispatch release build
         env:
           GH_TOKEN: ${{ github.token }}
