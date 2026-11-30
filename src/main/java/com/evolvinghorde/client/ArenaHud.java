@@ -28,7 +28,14 @@ public final class ArenaHud {
     public static void render(ForgeGui gui, GuiGraphics g, float partialTick, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
         ArenaStatePacket s = ArenaClientState.state;
-        if (s == null || !s.built || mc.options.hideGui || mc.player == null) {
+        if (s == null || mc.options.hideGui || mc.player == null) {
+            return;
+        }
+        if (s.hubBuilt && s.inDuel) {
+            renderDuelHud(mc, g, width, s);
+            return;
+        }
+        if (!s.built) {
             return;
         }
 
@@ -56,7 +63,7 @@ public final class ArenaHud {
         y += 11;
         String hint = "";
         if (!s.active) {
-            hint = "按 B 打开商店";
+            hint = "右键中央拉杆开局 · B 商店";
         } else if (s.pending > 0) {
             hint = "剩余 " + s.pending + " 只";
         } else if (s.gapTicks > 0) {
@@ -64,6 +71,40 @@ public final class ArenaHud {
         }
         g.drawString(font, fit(font, hint, W - PAD * 2), x, y, DIM, false);
 
+        drawFloats(font, g, x0 + W / 2, y0 + h + 6);
+    }
+
+    private static void renderDuelHud(Minecraft mc, GuiGraphics g, int width, ArenaStatePacket s) {
+        int x0 = width - W - 6;
+        int y0 = 34;
+        int h = 44;
+        g.fill(x0, y0, x0 + W, y0 + h, BG);
+        g.fill(x0, y0, x0 + W, y0 + 1, BORDER);
+
+        Font font = mc.font;
+        int x = x0 + PAD;
+        int y = y0 + 5;
+        g.drawString(font, "决斗场 · 1v1", x, y, GOLD, false);
+        String status = s.duelOpponent ? "对手已入场"
+                : (s.duelCountdown > 0 ? "入场 " + s.duelCountdown + "s" : "待开始");
+        g.drawString(font, status, x0 + W - PAD - font.width(status), y, TEXT, false);
+
+        y += 11;
+        g.drawString(font, "等级 " + s.duelLevel + "  连胜 " + s.duelStreak, x, y, TEXT, false);
+
+        y += 11;
+        g.drawString(font, "金币 " + s.coins, x, y, GOLD, false);
+
+        y += 11;
+        String hint;
+        if (s.duelOpponent) {
+            hint = "击败对手 · B 商店";
+        } else if (s.duelCountdown > 0) {
+            hint = "摆好位置 · B 商店";
+        } else {
+            hint = "右键中央拉杆开局 · B 商店";
+        }
+        g.drawString(font, fit(font, hint, W - PAD * 2), x, y, DIM, false);
         drawFloats(font, g, x0 + W / 2, y0 + h + 6);
     }
 

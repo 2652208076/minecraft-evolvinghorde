@@ -21,7 +21,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class HordeNet {
 
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(EvolvingHorde.MOD_ID, "horde_info"))
@@ -67,6 +67,12 @@ public final class HordeNet {
         CHANNEL.messageBuilder(SkillPacket.class, 5, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((msg, buf) -> msg.encode(buf))
                 .decoder(SkillPacket::new)
+                .consumerMainThread((msg, ctx) -> msg.handle(ctx))
+                .add();
+
+        CHANNEL.messageBuilder(ParkourExitPacket.class, 6, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((msg, buf) -> msg.encode(buf))
+                .decoder(ParkourExitPacket::new)
                 .consumerMainThread((msg, ctx) -> msg.handle(ctx))
                 .add();
     }

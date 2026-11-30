@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "1.8.0",
+  "versionId": "1.9.0",
   "name": "西郊庄园：进化协议",
-  "summary": "进化尸群 · 庄园 3.1 + 跑酷 4.0 双线；内置 Blockpilot 1.4.2（Apache-2.0 / MIT）：AI 通过本地 MCP/CLI 读取状态、背包、容器、方块与实体，执行移动、挖掘、放置、合成和干净截图，状态往返实测约 12 ms，不再依赖截屏点鼠标。",
+  "summary": "进化尸群 0.7.19 · 庄园 3.1 + 跑酷 4.0 双线；决斗场商店扩到 31 项（普通物资 + 5 把 TACZ 枪械 + 对应口径弹药），并修复超平坦世界首次进入有时不落在庄园出生点；内置 Blockpilot 1.4.2（Apache-2.0 / MIT）：AI 通过本地 MCP/CLI 读取状态、背包、容器、方块与实体，执行移动、挖掘、放置、合成和干净截图，状态往返实测约 12 ms，不再依赖截屏点鼠标。",
   "files": [
     {
       "path": "mods/tacz-forge-1.20.1-1.2.0-hotfix.jar",
@@ -11,8 +11,13 @@
         "sha1": "32af2ec6ca6d30678e29fa8e632c35123a2971ac",
         "sha512": "293708e01cc997834f6ab1ae62b1e67c11aecbd834d5fd81f08a647dc550f5dbe460ce5c1a85b68781d733d16ce3422996514fcf3acd722e7cf73e9cabb81937"
       },
-      "env": { "client": "required", "server": "required" },
-      "downloads": [ "https://cdn.modrinth.com/data/SzzJttH8/versions/4yAbMXbz/tacz-forge-1.20.1-1.2.0-hotfix.jar" ],
+      "env": {
+        "client": "required",
+        "server": "required"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/SzzJttH8/versions/4yAbMXbz/tacz-forge-1.20.1-1.2.0-hotfix.jar"
+      ],
       "fileSize": 68740249
     },
     {
@@ -21,8 +26,13 @@
         "sha1": "984f774e71790deaec674c7587bd24e0711871b2",
         "sha512": "1bb4ac77400d6684347988ed298a692c2cb15cf7923693607eb8739b171a20fef7412259e9e157111d9ce21779badab386029956f7d2283a9e611722a373e9d5"
       },
-      "env": { "client": "required", "server": "unsupported" },
-      "downloads": [ "https://cdn.modrinth.com/data/GchcoXML/versions/iQ1SwGc3/oculus-mc1.20.1-1.8.0.jar" ],
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/GchcoXML/versions/iQ1SwGc3/oculus-mc1.20.1-1.8.0.jar"
+      ],
       "fileSize": 2851119
     },
     {
@@ -31,8 +41,13 @@
         "sha1": "bb2fa8f3e493af16af9160d049f96c614a1faf2f",
         "sha512": "ffbf2da4685260a4d5c14c621708bd20722563f084f042d3dfb0a7b87f048e39299648c854a93939129da0d23a15a91ec628560d601e76074b08e275f6e132e9"
       },
-      "env": { "client": "required", "server": "optional" },
-      "downloads": [ "https://cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1/embeddium-0.3.31%2Bmc1.20.1.jar" ],
+      "env": {
+        "client": "required",
+        "server": "optional"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1/embeddium-0.3.31%2Bmc1.20.1.jar"
+      ],
       "fileSize": 1320675
     },
     {
@@ -41,8 +56,13 @@
         "sha1": "e38db89b005b1adfee41b244c3f55c13faad1e3d",
         "sha512": "4389045865f5055dcca50b67038beac35a0729725081f0d1c8fec208235c56cc3309ad24c97dadaf6b9786656c6b846ae5afecfa667cbc3285268be46018475c"
       },
-      "env": { "client": "required", "server": "unsupported" },
-      "downloads": [ "https://github.com/sparten11740/mc-blockpilot/releases/download/v1.4.2/blockpilot-1.4.2%2B1.20.1-forge.jar" ],
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://github.com/sparten11740/mc-blockpilot/releases/download/v1.4.2/blockpilot-1.4.2%2B1.20.1-forge.jar"
+      ],
       "fileSize": 1141165
     }
   ],

@@ -14,10 +14,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -46,6 +50,7 @@ public final class HubManager {
     private static final String DUEL_STREAK_KEY = "ehDuelStreak";
     private static final String DUEL_READY_KEY = "ehDuelReady";
     private static final String DUEL_START_KEY = "ehDuelStart";
+    private static final String DUEL_ARMED_KEY = "ehDuelArmed";
 
     /** 连胜里程碑：3 / 5 / 10 连各给一笔额外金币，数值不大，作用是给个节奏感。 */
     private static final int[] STREAK_MILESTONES = {3, 5, 10};
@@ -84,6 +89,14 @@ public final class HubManager {
         if (!hub.built) {
             return;
         }
+        HubBuilder.ensureDuelLever(level, hub.origin());
+        // 0.7.16 导览改版：旧存档第一次进游戏自动重铺一次，牌子和地图图例不需要玩家记命令。
+        if (hub.guideVersion < 2) {
+            HubBuilder.guide(level, hub.origin());
+            hub.guideVersion = 2;
+            hub.setDirty();
+            EvolvingHorde.LOGGER.info("庄园导览已升级到 2：地图图例、传送牌、跑酷出口提示已重铺");
+        }
         tickHall(level, hub);
         tickDuel(level, hub);
         tickParkour(level, hub);
@@ -115,11 +128,33 @@ public final class HubManager {
         HubBuilder.levelSite(level, origin, 94);
         HubBuilder.build(level, origin);
         hub.markBuilt(origin);
-        level.setDefaultSpawnPos(origin.offset(0, 1, -44), 0.0F);
+        hub.guideVersion = 2;
+        hub.setDirty();
+        BlockPos spawn = hubSpawn(hub);
+        level.setDefaultSpawnPos(spawn, 0.0F);
+        // 关键：setDefaultSpawnPos 只影响“以后”的复活/新玩家。
+        // 首次进超平坦时玩家已经在默认出生点，庄园是登录后这一 tick 才铺出来的，
+        // 所以必须把当前玩家送到庄园出生点，否则会停在旧位置（有时是主厅中央）。
+        for (ServerPlayer player : level.players()) {
+            teleportToHubSpawn(player, spawn);
+        }
         for (ServerPlayer player : level.players()) {
             ArenaManager.sendState(player);
         }
         EvolvingHorde.LOGGER.info("超平坦世界自动建庄园：原点 {}", origin.toShortString());
+    }
+
+    /** 庄园出生点：北侧 AI 接入台脚下、跑酷入口南边，原版 z=-44。 */
+    public static BlockPos hubSpawn(HubData hub) {
+        return hub.origin().offset(0, 1, -44);
+    }
+
+    private static void teleportToHubSpawn(ServerPlayer player, BlockPos spawn) {
+        player.teleportTo((ServerLevel) player.level(), spawn.getX() + 0.5D, spawn.getY(),
+                spawn.getZ() + 0.5D, 0.0F, 0.0F);
+        player.resetFallDistance();
+        player.setDeltaMovement(0, 0, 0);
+        player.getPersistentData().putBoolean("ehHubSpawned", true);
     }
 
     // ------------------------------------------------------------------
@@ -189,6 +224,12 @@ public final class HubManager {
     private static void tickDuel(ServerLevel level, HubData hub) {
         BlockPos c = hub.origin().offset(HubZones.DUEL_CX, 0, 0);
         double r = EHConfig.duelRadius();
+        // 每秒刷新一次 HUD 状态：进入/离开 1v1、倒计时和对手入场都要及时反映。
+        if (level.getGameTime() % 20L == 0L) {
+            for (ServerPlayer p : level.players()) {
+                ArenaManager.sendState(p);
+            }
+        }
         ServerPlayer player = null;
         for (ServerPlayer p : level.players()) {
             if (HubZones.within(c, p.getX(), p.getZ(), r - 1)) {
@@ -202,6 +243,10 @@ public final class HubManager {
 
         // 场上还有人但玩家跑出去了：判负，本场作废，连胜清零。
         if (player == null) {
+            for (ServerPlayer p : level.players()) {
+                p.getPersistentData().putBoolean(DUEL_ARMED_KEY, false);
+                p.getPersistentData().putLong(DUEL_READY_KEY, 0L);
+            }
             if (!duel.isEmpty()) {
                 ServerPlayer nearby = nearestPlayer(level, c, r + 10);
                 clearDuel(level, hub);
@@ -221,6 +266,12 @@ public final class HubManager {
             return;
         }
         long now = level.getGameTime();
+        if (!player.getPersistentData().getBoolean(DUEL_ARMED_KEY)) {
+            if (now % 20L == 0L) {
+                player.displayClientMessage(Component.literal("站上中央台右键拉杆开始 1v1 · B 商店"), true);
+            }
+            return;
+        }
         long ready = player.getPersistentData().getLong(DUEL_READY_KEY);
         if (ready == 0L) {
             ready = now + EHConfig.duelCountdown();
@@ -239,6 +290,7 @@ public final class HubManager {
         }
         player.getPersistentData().putLong(DUEL_READY_KEY, 0L);
         player.getPersistentData().putLong(DUEL_START_KEY, now);
+        player.getPersistentData().putBoolean(DUEL_ARMED_KEY, false);
         int lv = duelLevel(player);
         int gen = EHConfig.duelBaseGen() + (lv - 1) * EHConfig.duelGenPerLevel();
         double angle = Math.atan2(player.getZ() - c.getZ(), player.getX() - c.getX());
@@ -265,6 +317,30 @@ public final class HubManager {
 
     public static int duelStreak(ServerPlayer player) {
         return Math.max(0, player.getPersistentData().getInt(DUEL_STREAK_KEY));
+    }
+
+    /** 1v1 入场倒计时还剩几秒；0 表示没在倒数。 */
+    public static int duelCountdownSeconds(ServerPlayer player) {
+        long ready = player.getPersistentData().getLong(DUEL_READY_KEY);
+        if (ready <= 0L) {
+            return 0;
+        }
+        long now = player.serverLevel().getGameTime();
+        return ready > now ? (int) ((ready - now + 19L) / 20L) : 0;
+    }
+
+    /** 1v1 场上是否已经有对手。 */
+    public static boolean duelOpponentAlive(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        HubData hub = HubData.get(level);
+        if (!hub.built) {
+            return false;
+        }
+        BlockPos c = hub.origin().offset(HubZones.DUEL_CX, 0, 0);
+        double r = EHConfig.duelRadius() + 4;
+        AABB box = new AABB(c).inflate(r, 24, r);
+        return !level.getEntitiesOfClass(EvolvingZombie.class, box,
+                e -> e.isAlive() && e.getPersistentData().getBoolean(TAG_DUEL)).isEmpty();
     }
 
     private static void resetStreak(ServerPlayer player) {
@@ -300,6 +376,33 @@ public final class HubManager {
     private static final String PARK_HIGHEST_FEET_KEY = "ehParkHighestFeet";
     /** 旧版按秒记录的成绩键，只用于赛道换版时判断"要不要提示旧纪录作废"。 */
     private static final String PARK_OLD_BEST_KEY = "ehParkBest";
+
+    /** 跑酷中按退格键或 /ehhub parkour leave：清掉本次计时，送回大厅，不记成绩。 */
+    public static boolean exitParkour(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        long start = data.getLong(PARK_START_KEY);
+        if (start == 0L) {
+            player.displayClientMessage(Component.literal("你不在跑酷中（先站上起点台）"), true);
+            return false;
+        }
+
+        data.putLong(PARK_START_KEY, 0L);
+        data.putInt(PARK_CP_SLOT_KEY, 0);
+        data.putInt(PARK_FALLS_KEY, 0);
+        data.putInt(PARK_TYPE_KEY, 0);
+        data.putInt(PARK_HIGHEST_FEET_KEY, 0);
+
+        ServerLevel level = (ServerLevel) player.level();
+        HubData hub = HubData.get(level);
+        BlockPos origin = hub.built ? hub.origin() : player.blockPosition();
+        // 主厅正中有钟，不能直接传到 (0,1,0)；落在南门内侧的走道上。
+        player.teleportTo(level, origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 14.5D,
+                player.getYRot(), player.getXRot());
+        player.resetFallDistance();
+        player.setDeltaMovement(0, 0, 0);
+        player.displayClientMessage(Component.literal("已退出跑酷 · 回到大厅 · 本次不计成绩"), true);
+        return true;
+    }
 
     private static void tickParkour(ServerLevel level, HubData hub) {
         BlockPos origin = hub.origin();
@@ -571,6 +674,45 @@ public final class HubManager {
         }
     }
 
+    /** 1v1 中央拉杆：右键才开始入场倒计时，不再一走进场地就自动倒数。 */
+    @SubscribeEvent
+    public static void onDuelLever(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        HubData hub = HubData.get(level);
+        if (!hub.built) {
+            return;
+        }
+        BlockPos lever = hub.origin().offset(HubZones.DUEL_CX, 2, 0);
+        if (!event.getPos().equals(lever) || !level.getBlockState(lever).is(Blocks.LEVER)) {
+            return;
+        }
+        BlockPos c = hub.origin().offset(HubZones.DUEL_CX, 0, 0);
+        if (!HubZones.within(c, player.getX(), player.getZ(), EHConfig.duelRadius() + 1)) {
+            player.displayClientMessage(Component.literal("先站进决斗场再拉杆"), true);
+            event.setCanceled(true);
+            return;
+        }
+        AABB box = new AABB(c).inflate(EHConfig.duelRadius() + 4, 24, EHConfig.duelRadius() + 4);
+        boolean opponent = !level.getEntitiesOfClass(EvolvingZombie.class, box,
+                e -> e.isAlive() && e.getPersistentData().getBoolean(TAG_DUEL)).isEmpty();
+        if (opponent) {
+            player.displayClientMessage(Component.literal("对手已经入场，先打完这一场"), true);
+            event.setCanceled(true);
+            return;
+        }
+        player.getPersistentData().putBoolean(DUEL_ARMED_KEY, true);
+        player.getPersistentData().putLong(DUEL_READY_KEY, 0L);
+        player.displayClientMessage(Component.literal("1v1 开局 · 对手即将入场"), true);
+        ArenaManager.sendState(player);
+        event.setCanceled(true);
+    }
+
     private static void onDuelWin(ServerPlayer killer, ServerLevel level) {
         int lv = duelLevel(killer);
         int streak = duelStreak(killer) + 1;
@@ -582,6 +724,8 @@ public final class HubManager {
 
         long start = killer.getPersistentData().getLong(DUEL_START_KEY);
         killer.getPersistentData().putLong(DUEL_START_KEY, 0L);
+        killer.getPersistentData().putBoolean(DUEL_ARMED_KEY, false);
+        killer.getPersistentData().putLong(DUEL_READY_KEY, 0L);
         String used = start > 0 ? "，用时 " + ((level.getGameTime() - start) / 20) + " 秒" : "";
         int extra = 0;
         for (int i = 0; i < STREAK_MILESTONES.length; i++) {
@@ -626,6 +770,19 @@ public final class HubManager {
         setDuelLevel(player, duelLevel(player));
         player.getPersistentData().putLong(DUEL_READY_KEY, 0L);
         player.getPersistentData().putLong(DUEL_START_KEY, 0L);
+        player.getPersistentData().putBoolean(DUEL_ARMED_KEY, false);
+
+        // 新玩家第一次进一个已经建好的庄园：如果服务端出生点还没生效，直接送到庄园出生点。
+        // 老玩家（ehWelcomed=true）不动，避免登录时被从决斗场/主厅拽走。
+        ServerLevel level = (ServerLevel) player.level();
+        HubData hub = HubData.get(level);
+        if (hub.built && !player.getPersistentData().getBoolean("ehWelcomed")
+                && !player.getPersistentData().getBoolean("ehHubSpawned")) {
+            BlockPos spawn = hubSpawn(hub);
+            if (player.distanceToSqr(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D) > 1.0D) {
+                teleportToHubSpawn(player, spawn);
+            }
+        }
     }
 
     // ------------------------------------------------------------------

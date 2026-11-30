@@ -88,6 +88,79 @@ public final class GunCompat {
         }
     }
 
+    // ------------------------------------------------------------------
+    // 商店用：具体枪型 + 对应口径弹药
+    // ------------------------------------------------------------------
+
+    public static ItemStack gunStack(String gunId) {
+        Item gun = item(EHConfig.gunItemId());
+        if (gun == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = new ItemStack(gun);
+        stack.getOrCreateTag().putString("GunId", normalize(gunId));
+        return stack;
+    }
+
+    public static ItemStack ammoStack(String ammoId, int count) {
+        Item ammo = item(EHConfig.gunAmmoId());
+        if (ammo == null || count <= 0) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = new ItemStack(ammo, count);
+        stack.getOrCreateTag().putString("AmmoId", normalize(ammoId));
+        return stack;
+    }
+
+    /** 商店枪械包：一把指定枪 + 对应口径弹药，每把枪每人限领一次。 */
+    public static boolean giveGunKit(ServerPlayer player, String gunId, String ammoId, int ammoCount) {
+        Item gun = item(EHConfig.gunItemId());
+        if (gun == null) {
+            player.displayClientMessage(Component.literal("没找到枪械物品 " + EHConfig.gunItemId()
+                    + "：先装对应的枪械模组，或改 compat.gun.itemId"), true);
+            return false;
+        }
+        String key = "ehGunKit_" + normalize(gunId).replace(':', '_');
+        if (player.getPersistentData().getBoolean(key)) {
+            player.displayClientMessage(Component.literal("这把枪已经领过了"), true);
+            return false;
+        }
+        ItemStack gunOffer = gunStack(gunId);
+        if (!gunOffer.isEmpty()) {
+            if (!player.getInventory().add(gunOffer)) {
+                player.drop(gunOffer, false);
+            }
+        }
+        ItemStack ammoOffer = ammoStack(ammoId, ammoCount);
+        if (!ammoOffer.isEmpty()) {
+            if (!player.getInventory().add(ammoOffer)) {
+                player.drop(ammoOffer, false);
+            }
+        }
+        player.getPersistentData().putBoolean(key, true);
+        player.displayClientMessage(Component.literal("枪械已发放：" + normalize(gunId)
+                + (ammoOffer.isEmpty() ? "（弹药没找到）" : "，弹药 " + ammoCount + " 发")), true);
+        return true;
+    }
+
+    /** 商店补给定口径弹药。 */
+    public static void giveAmmo(ServerPlayer player, String ammoId, int count) {
+        ItemStack stack = ammoStack(ammoId, count);
+        if (stack.isEmpty()) {
+            player.displayClientMessage(Component.literal("没找到弹药 " + normalize(ammoId)
+                    + "：检查 TACZ 资源或 compat.gun.ammoId"), true);
+            return;
+        }
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+    }
+
+    private static String normalize(String id) {
+        String s = id == null ? "" : id.trim();
+        return s.contains(":") ? s : "tacz:" + s;
+    }
+
     /** 把 "key=value" 形式的配置写进物品 NBT；格式不对就什么都不做。 */
     private static void applyNbt(ItemStack stack, String spec) {
         String s = spec == null ? "" : spec.trim();

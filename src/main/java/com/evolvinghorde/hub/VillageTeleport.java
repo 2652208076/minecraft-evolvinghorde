@@ -101,9 +101,11 @@ public final class VillageTeleport {
         if (be instanceof SignBlockEntity sign) {
             net.minecraft.world.level.block.entity.SignText text = new net.minecraft.world.level.block.entity.SignText();
             for (int i = 0; i < Math.min(lines.length, 4); i++) {
-                text.setMessage(i, Component.literal(lines[i]));
+                text = text.setMessage(i, Component.literal(lines[i]));
             }
             sign.setText(text, true);
+            sign.setText(text, false);
+            sign.setChanged();
             level.sendBlockUpdated(p, state, state, 3);
         }
     }

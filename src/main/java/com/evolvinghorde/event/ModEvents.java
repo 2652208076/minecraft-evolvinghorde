@@ -143,7 +143,7 @@ public final class ModEvents {
             source.getPlayer().teleportTo(center.getX() + 0.5D, center.getY() + 1, center.getZ() + 0.5D);
             ArenaManager.sendState(source.getPlayer());
         }
-        source.sendSuccess(() -> Component.literal("决斗场已建成（半径 " + radius + "，四向有门洞）。站进场地用 /evolvinghorde arena start 开波，按 K 打开商店。"), true);
+        source.sendSuccess(() -> Component.literal("决斗场已建成（半径 " + radius + "，四向有门洞）。站进场地右键中央拉杆开局，按 B 打开商店。"), true);
         return 1;
     }
 

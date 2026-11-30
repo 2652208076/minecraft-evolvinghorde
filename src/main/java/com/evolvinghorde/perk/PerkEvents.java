@@ -2,6 +2,7 @@ package com.evolvinghorde.perk;
 
 import com.evolvinghorde.EvolvingHorde;
 import com.evolvinghorde.hub.HubManager;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -22,6 +23,11 @@ public final class PerkEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             Perks.apply(player);
             HubManager.onPlayerJoin(player);
+            if (!player.getPersistentData().getBoolean("ehWelcomed")) {
+                player.getPersistentData().putBoolean("ehWelcomed", true);
+                player.sendSystemMessage(Component.literal("欢迎来到西郊庄园：进化协议"));
+                player.sendSystemMessage(Component.literal("先看脚下指路牌；/ehhub info 看进度；B 开商店；AI 接入台在出生点北侧。"));
+            }
         }
     }
 

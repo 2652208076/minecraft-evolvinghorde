@@ -2,5 +2,6 @@
   "entity.evolvinghorde.evolving_zombie": "Evolving Zombie",
   "key.categories.evolvinghorde": "Evolving Horde",
   "key.evolvinghorde.hud": "Toggle Evolution HUD",
-  "key.evolvinghorde.shop": "Arena Shop"
+  "key.evolvinghorde.shop": "Arena Shop",
+  "key.evolvinghorde.parkour_exit": "Exit Parkour (Backspace to Hall)"
 }

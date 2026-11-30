@@ -19,7 +19,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 庄园命令：/ehhub build | maze | parkour | mode | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
+ * 庄园命令：/ehhub build | maze | parkour [leave] | guide | mode | hall <1-5> | buy <属性> | skill <技能> | equip <槽> <技能> | info
  *
  * 单独一个根命令名，不去挤 /evolvinghorde：老命令的行为一点没动，
  * 装了这个模组但不开庄园的人不会看到新东西。
@@ -39,7 +39,13 @@ public final class HubCommands {
                 .then(Commands.literal("maze")
                         .executes(ctx -> maze(ctx.getSource())))
                 .then(Commands.literal("parkour")
-                        .executes(ctx -> parkour(ctx.getSource())))
+                        .executes(ctx -> parkour(ctx.getSource()))
+                        .then(Commands.literal("leave")
+                                .executes(ctx -> leaveParkour(ctx.getSource()))))
+                .then(Commands.literal("ai")
+                        .executes(ctx -> ai(ctx.getSource())))
+                .then(Commands.literal("guide")
+                        .executes(ctx -> guide(ctx.getSource())))
                 .then(Commands.literal("hall")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.argument("tier", IntegerArgumentType.integer(1, 5))
@@ -68,12 +74,14 @@ public final class HubCommands {
     private static int build(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         ServerPlayer player = source.getPlayer();
-        // 以玩家脚下那一格为庄园地面；范围内更高的山体、树冠会被整片清掉
-        BlockPos center = player != null ? player.blockPosition().below() : EHConfig.hubOrigin();
+        HubData hub = HubData.get(level);
+        // 已经建过的世界重铺时沿用原原点，避免站在庄园边缘执行 build 把整座庄园搬走。
+        BlockPos center = hub.built
+                ? hub.origin()
+                : (player != null ? player.blockPosition().below() : EHConfig.hubOrigin());
         int top = HubBuilder.surfaceTop(level, center, 94);
         BlockPos origin = new BlockPos(center.getX(), center.getY(), center.getZ());
         int cleared = Math.max(0, top - origin.getY());
-        HubData hub = HubData.get(level);
         HubBuilder.levelSite(level, origin, 94);
         HubBuilder.build(level, origin);
         hub.markBuilt(origin);
@@ -109,6 +117,41 @@ public final class HubCommands {
         source.sendSuccess(() -> Component.literal(
                 "跑酷区已重铺：标准塔 3 段 14 跳（段首检查点）+ 西侧精准线 6 块 1×1（7 跳，无检查点）；标准首次 +"
                         + EHConfig.parkReward() + "，精准首次 +" + EHConfig.parkPrecisionReward()), true);
+        return 1;
+    }
+
+    private static int leaveParkour(CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("只有玩家能退出跑酷"));
+            return 0;
+        }
+        return HubManager.exitParkour(player) ? 1 : 0;
+    }
+
+    private static int guide(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        HubData hub = HubData.get(level);
+        if (!hub.built) {
+            source.sendFailure(Component.literal("先 /ehhub build 把庄园建出来"));
+            return 0;
+        }
+        HubBuilder.guide(level, hub.origin());
+        source.sendSuccess(() -> Component.literal(
+                "导览已重铺：地图图例、传送目的地牌、跑酷入口的“按退格键退出”提示都刷新了"), true);
+        return 1;
+    }
+
+    private static int ai(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        HubData hub = HubData.get(level);
+        if (!hub.built) {
+            source.sendFailure(Component.literal("先 /ehhub build 把庄园建出来"));
+            return 0;
+        }
+        HubBuilder.rebrand(level, hub.origin());
+        HubBuilder.aiTerminal(level, hub.origin());
+        source.sendSuccess(() -> Component.literal("AI 接入台已重铺：出生点北侧，含 Blockpilot MCP/CLI 说明牌；旧门牌已改为“西郊庄园”"), true);
         return 1;
     }
 
@@ -173,6 +216,10 @@ public final class HubCommands {
         StringBuilder sb = new StringBuilder();
         sb.append("庄园：").append(hub.built ? "已建" : "未建").append("，原点 ")
                 .append(hub.built ? hub.origin().toShortString() : "—").append("\n");
+        sb.append("AI 接口：Blockpilot 1.4.2（本地 MCP/CLI；/ehhub ai 可重铺出生点接入台）\n");
+        sb.append("跑酷中按退格键（或 /ehhub parkour leave）退出，回大厅且本次不计成绩\n");
+        sb.append("决斗场：进场地右键中央拉杆开局，按 B 打开商店（F/G 是技能键）\n");
+        sb.append("地图图例 / 传送牌 / 出口提示：/ehhub guide 可单独重铺\n");
         sb.append("刷怪大厅档位 ").append(hub.tier()).append("，代际 ").append(hub.hallGeneration()).append("\n");
         if (player != null) {
             ArenaData arena = ArenaData.get(level);

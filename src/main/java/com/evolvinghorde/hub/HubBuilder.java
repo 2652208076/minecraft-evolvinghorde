@@ -25,8 +25,10 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -171,6 +173,7 @@ public final class HubBuilder {
         clearZones(level, origin);
         roads(level, origin);
         village(level, origin);
+        aiTerminal(level, origin);
         mainHall(level, origin);
         mapWall(level, origin);
         hordeHall(level, origin);
@@ -357,8 +360,8 @@ public final class HubBuilder {
         // 门楼脚下的花箱，给石砖路加一点颜色
         set(level, o, -4, 1, -20, POTTED_POPPY);
         set(level, o, 4, 1, -20, POTTED_DANDELION);
-        set(level, o, -6, 1, -18, POTTED_DANDELION);
-        set(level, o, 6, 1, -18, POTTED_POPPY);
+        set(level, o, -7, 1, -18, POTTED_DANDELION);
+        set(level, o, 7, 1, -18, POTTED_POPPY);
     }
 
     /** 主厅北门外的木石彩绘门楼，入口正对跑酷塔与北门。 */
@@ -1927,7 +1930,7 @@ public final class HubBuilder {
             }
             set(level, o, cx - 2, 6, cz, LANTERN);
             set(level, o, cx + 2, 6, cz, LANTERN);
-            signPost(level, o, cx + 4, 1, cz + 3, 8, "决斗场庄园", gateName);
+            signPost(level, o, cx + 4, 1, cz + 3, 8, "西郊庄园", gateName);
         } else {
             for (int dz = -4; dz <= 4; dz++) {
                 set(level, o, cx, 6, cz + dz, SPRUCE);
@@ -1935,7 +1938,7 @@ public final class HubBuilder {
             }
             set(level, o, cx, 6, cz - 2, LANTERN);
             set(level, o, cx, 6, cz + 2, LANTERN);
-            signPost(level, o, cx + 3, 1, cz + 4, 8, "决斗场庄园", gateName);
+            signPost(level, o, cx + 3, 1, cz + 4, 8, "西郊庄园", gateName);
         }
     }
 
@@ -1959,8 +1962,8 @@ public final class HubBuilder {
 
     /** 街边细节：路口指路牌、门口花圃和集市边的干草堆。 */
     private static void villageDetails(ServerLevel level, BlockPos o) {
-        signPost(level, o, 6, 1, -18, 8, "决斗场庄园", "北：跑酷塔", "南：迷宫", "东：决斗场");
-        signPost(level, o, -6, 1, -18, 8, "决斗场庄园", "西：刷怪厅", "北：靶场", "南：主厅");
+        signPost(level, o, 6, 1, -18, 8, "西郊庄园", "北：跑酷塔", "南：迷宫", "东：决斗场");
+        signPost(level, o, -6, 1, -18, 8, "西郊庄园", "西：刷怪厅", "北：靶场", "南：主厅");
         signPost(level, o, -34, 1, -40, 8, "西街", "西：两层民居", "东：钟楼");
         signPost(level, o, 34, 1, -40, 8, "东街", "东：钟楼", "西：主厅");
         signPost(level, o, -33, 1, 41, 8, "池塘", "西：池塘", "东：面包房");
@@ -2007,9 +2010,11 @@ public final class HubBuilder {
         if (be instanceof SignBlockEntity sign) {
             SignText text = new SignText();
             for (int i = 0; i < Math.min(lines.length, 4); i++) {
-                text.setMessage(i, Component.literal(lines[i]));
+                text = text.setMessage(i, Component.literal(lines[i]));
             }
             sign.setText(text, true);
+            sign.setText(text, false);
+            sign.setChanged();
             level.sendBlockUpdated(p, state, state, 3);
         }
     }
@@ -2017,6 +2022,15 @@ public final class HubBuilder {
     // ------------------------------------------------------------------
     // 庄园导览地图：主厅北墙 2×2 展示框 + 自取总图
     // ------------------------------------------------------------------
+
+    /** 只重铺导览与标识，不重建庄园：地图图例、传送牌、跑酷入口的退出提示。 */
+    public static void guide(ServerLevel level, BlockPos o) {
+        rebrand(level, o);
+        mapWall(level, o);
+        VillageTeleport.build(level, o);
+        parkourGate(level, o);
+        parkourPrecisionGate(level, o);
+    }
 
     private static void mapWall(ServerLevel level, BlockPos o) {
         AABB oldFrames = new AABB(o.getX() + 4, o.getY() + 4, o.getZ() - 16,
@@ -2032,6 +2046,13 @@ public final class HubBuilder {
         frame(level, o, 6, 5, -15, createVillageMap(level, o, 32, 32, (byte) 0));
 
         wallSign(level, o, 5, 4, -15, Direction.SOUTH, "庄园导览图", "北：跑酷塔  南：迷宫");
+        // 地图本身只有颜色，不能写字；两侧各加一块图例牌，按颜色认区域。
+        wallSign(level, o, 4, 6, -15, Direction.SOUTH,
+                "地图图例 ①", "白 主厅 / 深灰 刷怪厅", "橙 决斗场 / 绿 跑酷塔", "青 迷宫 / 黄 靶场");
+        wallSign(level, o, 4, 5, -15, Direction.SOUTH,
+                "地图图例 ②", "棕 西郊庄园 / 风车", "灰 围墙 / 道路", "红 四座小屋 / 蓝 水");
+        wallSign(level, o, 7, 6, -15, Direction.SOUTH,
+                "方位速查", "北 跑酷塔", "南 玻璃迷宫", "东 决斗场 / 西南 庄园");
 
         // 入口箱子放一张可带走的总图 + 指南针
         set(level, o, 8, 1, -14, CHEST);
@@ -2041,6 +2062,8 @@ public final class HubBuilder {
             chest.setItem(1, new ItemStack(Items.COMPASS));
         }
         wallSign(level, o, 8, 2, -15, Direction.SOUTH, "庄园地图", "自取 · 按 B 商店");
+        wallSign(level, o, 8, 3, -15, Direction.SOUTH,
+                "玩法提示", "跑酷：站起点自动开始", "决斗：中央拉杆开局", "迷宫/靶场：自由进出");
     }
 
     private static void frame(ServerLevel level, BlockPos o, int dx, int dy, int dz, ItemStack stack) {
@@ -2058,9 +2081,11 @@ public final class HubBuilder {
         if (be instanceof SignBlockEntity sign) {
             SignText text = new SignText();
             for (int i = 0; i < Math.min(lines.length, 4); i++) {
-                text.setMessage(i, Component.literal(lines[i]));
+                text = text.setMessage(i, Component.literal(lines[i]));
             }
             sign.setText(text, true);
+            sign.setText(text, false);
+            sign.setChanged();
             level.sendBlockUpdated(p, state, state, 3);
         }
     }
@@ -2073,6 +2098,7 @@ public final class HubBuilder {
         int cx = o.getX() + centerDx;
         int cz = o.getZ() + centerDz;
         ItemStack stack = MapItem.create(level, cx, cz, scale, true, false);
+        stack.setHoverName(Component.literal("西郊庄园总图 · 北跑酷 / 南迷宫 / 东决斗 / 西南庄园"));
         MapItemSavedData data = MapItem.getSavedData(stack, level);
         if (data == null) {
             return stack;
@@ -2193,6 +2219,39 @@ public final class HubBuilder {
             return C_GRAY;
         }
         return C_GRASS;
+    }
+
+    public static void aiTerminal(ServerLevel level, BlockPos o) {
+        int cx = 8;
+        int cz = -40;
+        // 出生点北侧的小型 AI 接入台：5×5 深板岩地台 + 四个錾制柱 + 讲台 + 两块木牌。
+        clearBox(level, o, cx - 2, cz - 2, cx + 2, cz + 2, 4);
+        floor(level, o, cx - 2, cz - 2, cx + 2, cz + 2, DEEPSLATE_TILE);
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                set(level, o, cx + sx * 2, 1, cz + sz * 2, CHISELED);
+                set(level, o, cx + sx * 2, 2, cz + sz * 2, LAMP);
+            }
+        }
+        set(level, o, cx, 1, cz - 1, Blocks.LECTERN.defaultBlockState());
+        signPost(level, o, cx, 1, cz + 2, 0, "Blockpilot AI", "MCP / CLI", "读状态 · 做动作", "本地接口");
+        signPost(level, o, cx - 2, 1, cz + 1, 0, "西郊庄园", "进化协议", "生存 · 尸群 · AI", "/ehhub ai 重铺");
+    }
+
+    /**
+     * 把旧世界里已经铺好的“决斗场庄园”门牌改名为“西郊庄园”。
+     * 只替换庄园自己放的那几块固定导览牌，不扫描、不动玩家自建的牌子。
+     */
+    public static void rebrand(ServerLevel level, BlockPos o) {
+        // 四座外门
+        signPost(level, o, 4, 1, -85, 8, "西郊庄园", "北门");
+        signPost(level, o, 4, 1, 91, 8, "西郊庄园", "南门");
+        signPost(level, o, -85, 1, 4, 8, "西郊庄园", "西门");
+        signPost(level, o, 91, 1, 4, 8, "西郊庄园", "东门");
+        // 主街路口与庄园东门
+        signPost(level, o, 6, 1, -18, 8, "西郊庄园", "北：跑酷塔", "南：迷宫", "东：决斗场");
+        signPost(level, o, -6, 1, -18, 8, "西郊庄园", "西：刷怪厅", "北：靶场", "南：主厅");
+        signPost(level, o, -40, 1, 56, 8, "西郊庄园", "主楼 · 花园", "东门");
     }
 
     private static void mainHall(ServerLevel level, BlockPos o) {
@@ -2360,6 +2419,30 @@ public final class HubBuilder {
         }
         set(level, o, cx - 8, 1, 0, LAMP);
         set(level, o, cx + 8, 1, 0, LAMP);
+        // 中央 3×3 开局台 + 拉杆：这块橙色决斗区本身就是可玩的决斗场，不是布景。
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                set(level, o, cx + dx, 1, dz, CHISELED);
+            }
+        }
+        set(level, o, cx, 2, 0, Blocks.LEVER.defaultBlockState()
+                .setValue(LeverBlock.FACE, AttachFace.FLOOR));
+    }
+
+    /** 老存档的橙色决斗区没有中央台：补 3×3 台和拉杆，不重建整块场地。 */
+    public static void ensureDuelLever(ServerLevel level, BlockPos o) {
+        int cx = HubZones.DUEL_CX;
+        BlockPos lever = o.offset(cx, 2, 0);
+        if (level.getBlockState(lever).is(Blocks.LEVER)) {
+            return;
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                set(level, o, cx + dx, 1, dz, CHISELED);
+            }
+        }
+        set(level, o, cx, 2, 0, Blocks.LEVER.defaultBlockState()
+                .setValue(LeverBlock.FACE, AttachFace.FLOOR));
     }
 
     // ------------------------------------------------------------------
@@ -2427,6 +2510,8 @@ public final class HubBuilder {
         wallSign(level, o, 1, 4, gateZ + 1, Direction.SOUTH,
                 "登顶奖励", "首次 +" + EHConfig.parkReward(),
                 "破纪录 +" + EHConfig.parkRecordBonus(), "普通完赛 +" + EHConfig.parkClearBonus());
+        wallSign(level, o, 2, 4, gateZ + 1, Direction.SOUTH,
+                "随时退出", "按退格键回大厅", "本次不计成绩", "可从起点重跑");
     }
 
     private static void parkourPlatform(ServerLevel level, BlockPos o, ParkourCourse.Step step) {
@@ -2516,6 +2601,8 @@ public final class HubBuilder {
                 "首次 +" + EHConfig.parkPrecisionReward(),
                 "纪录 +" + EHConfig.parkPrecisionRecordBonus(),
                 "普通完赛 +" + EHConfig.parkPrecisionClearBonus(), "标准塔在东侧");
+        wallSign(level, o, -11, 4, gateZ + 1, Direction.SOUTH,
+                "随时退出", "按退格键回大厅", "本次不计成绩", "重跑回起点");
     }
 
     // ------------------------------------------------------------------

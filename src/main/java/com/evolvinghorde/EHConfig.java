@@ -223,7 +223,7 @@ public final class EHConfig {
         ARENA_LAMP_STEP_SMALL = b.comment("小场墙顶海晶灯的间隔格数").defineInRange("lampStepSmall", 7, 1, 30);
         b.pop();
 
-        b.comment("商店（按 K 开，价格以服务端为准）").push("shop");
+        b.comment("商店（按 B 开，价格以服务端为准）").push("shop");
         SHOP_PRICE_SCALE = b.comment("全部商品价格的统一倍率（1.0 = 原价，0 = 全免费）")
                 .defineInRange("priceScale", 1.0D, 0.0D, 10.0D);
         SHOP_PRICE_OVERRIDES = b.comment("单件覆盖价，格式 \"编号:价格\"，编号是商店列表顺序（从 0 开始）",

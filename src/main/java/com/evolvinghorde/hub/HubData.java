@@ -21,6 +21,8 @@ public final class HubData extends SavedData {
     public int originY;
     public int originZ;
     public int hallTier = -1;
+    /** 导览改版标记：旧存档第一次加载时自动重铺地图图例、传送牌和跑酷出口提示。 */
+    public int guideVersion;
     /** 刷怪厅下一次允许刷新的游戏刻（死亡后的休整期由它控制）。 */
     public long hallNextSpawn;
     /** 五个训练站位各自的休整截止刻：杀掉一站只影响那一站，别让整厅陪着等。 */
@@ -89,6 +91,7 @@ public final class HubData extends SavedData {
         tag.putInt("oy", this.originY);
         tag.putInt("oz", this.originZ);
         tag.putInt("hallTier", this.hallTier);
+        tag.putInt("guideVersion", this.guideVersion);
         tag.putLong("hallNext", this.hallNextSpawn);
         tag.putLongArray("stationNext", this.stationNext);
         return tag;
@@ -101,6 +104,7 @@ public final class HubData extends SavedData {
         data.originY = tag.getInt("oy");
         data.originZ = tag.getInt("oz");
         data.hallTier = tag.contains("hallTier") ? tag.getInt("hallTier") : -1;
+        data.guideVersion = tag.contains("guideVersion") ? tag.getInt("guideVersion") : 0;
         data.hallNextSpawn = tag.contains("hallNext") ? tag.getLong("hallNext") : 0L;
         long[] saved = tag.getLongArray("stationNext");
         for (int i = 0; i < data.stationNext.length && i < saved.length; i++) {

@@ -2,5 +2,6 @@
   "entity.evolvinghorde.evolving_zombie": "进化僵尸",
   "key.categories.evolvinghorde": "进化尸群",
   "key.evolvinghorde.hud": "切换进化 HUD",
-  "key.evolvinghorde.shop": "决斗场商店"
+  "key.evolvinghorde.shop": "决斗场商店",
+  "key.evolvinghorde.parkour_exit": "退出跑酷（Backspace 回大厅）"
 }

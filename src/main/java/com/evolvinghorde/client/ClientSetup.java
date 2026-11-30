@@ -46,6 +46,13 @@ public final class ClientSetup {
             GLFW.GLFW_KEY_G,
             "key.categories.evolvinghorde");
 
+    /** 默认 Backspace：跑酷中途一键退出，回大厅，不计成绩（避开 TACZ 的 R 换弹）。 */
+    public static final KeyMapping PARKOUR_EXIT_KEY = new KeyMapping(
+            "key.evolvinghorde.parkour_exit",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_BACKSPACE,
+            "key.categories.evolvinghorde");
+
     private ClientSetup() {
     }
 
@@ -60,6 +67,7 @@ public final class ClientSetup {
         event.register(SHOP_KEY);
         event.register(SKILL1_KEY);
         event.register(SKILL2_KEY);
+        event.register(PARKOUR_EXIT_KEY);
     }
 
     @SubscribeEvent

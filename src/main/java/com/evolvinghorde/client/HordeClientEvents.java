@@ -5,6 +5,7 @@ import com.evolvinghorde.EvolvingHorde;
 import com.evolvinghorde.network.ArenaStatePacket;
 import com.evolvinghorde.network.HordeNet;
 import com.evolvinghorde.network.InfoQueryPacket;
+import com.evolvinghorde.network.ParkourExitPacket;
 import com.evolvinghorde.network.SkillPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
@@ -42,20 +43,20 @@ public final class HordeClientEvents {
         while (ClientSetup.SKILL2_KEY.consumeClick()) {
             HordeNet.CHANNEL.sendToServer(new SkillPacket(2));
         }
+        while (ClientSetup.PARKOUR_EXIT_KEY.consumeClick()) {
+            if (mc.screen == null) {
+                HordeNet.CHANNEL.sendToServer(new ParkourExitPacket());
+            }
+        }
         HordeHud.tickQuery(mc);
     }
 
-    /** 站在决斗场里才能开商店（服务端还会再校验一次距离，这里只是省掉一次往返）。 */
+    /** 商店面板可以在庄园任何地方打开；能不能买由服务端按主厅/决斗场距离再校验。 */
     private static void openShop(Minecraft mc) {
         ArenaStatePacket s = ArenaClientState.state;
-        if (s == null || !s.built || mc.screen != null || mc.player == null) {
+        if (s == null || (!s.built && !s.hubBuilt) || mc.screen != null || mc.player == null) {
             return;
         }
-        double dx = mc.player.getX() - s.cx;
-        double dz = mc.player.getZ() - s.cz;
-        double reach = s.radius + EHConfig.arenaBuyMargin();
-        if (dx * dx + dz * dz <= reach * reach) {
-            mc.setScreen(new ShopScreen());
-        }
+        mc.setScreen(new ShopScreen());
     }
 }

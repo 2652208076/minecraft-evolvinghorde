@@ -15,11 +15,15 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -50,7 +54,18 @@ public final class ArenaManager {
         MinecraftServer server = event.getServer();
         ServerLevel level = server.overworld();
         ArenaData data = ArenaData.get(level);
-        if (!data.built || !data.active) {
+        if (!data.built) {
+            return;
+        }
+        ensureStartLever(level, data);
+        if (!data.active) {
+            return;
+        }
+        if (!anyPlayerInside(level, data)) {
+            data.active = false;
+            data.gapTicks = 0;
+            data.pending = 0;
+            data.setDirty();
             return;
         }
         if (data.pending > 0) {
@@ -81,6 +96,54 @@ public final class ArenaManager {
         if (event.getEntity() instanceof ServerPlayer player) {
             sendState(player);
         }
+    }
+
+    /** 老存档的中央灯柱换成开局拉杆；新场地在 ArenaBuilder 里直接放拉杆。 */
+    private static void ensureStartLever(ServerLevel level, ArenaData data) {
+        BlockPos p = data.center().above(2);
+        if (!level.getBlockState(p).is(Blocks.LEVER)) {
+            level.setBlock(p, Blocks.LEVER.defaultBlockState()
+                    .setValue(LeverBlock.FACE, AttachFace.FLOOR), 3);
+        }
+    }
+
+    /** 没有玩家站在场里就不继续刷波，避免离开后 HUD 还在倒数、场里空刷。 */
+    private static boolean anyPlayerInside(ServerLevel level, ArenaData data) {
+        for (ServerPlayer player : level.players()) {
+            if (ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(),
+                    data.radius + EHConfig.arenaBuyMargin())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 右键中央拉杆：未开局就开第一波，已开局就暂停；不依赖命令权限。 */
+    @SubscribeEvent
+    public static void onStartLever(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        ArenaData data = ArenaData.get(level);
+        if (!data.built || !event.getPos().equals(data.center().above(2))) {
+            return;
+        }
+        if (!level.getBlockState(event.getPos()).is(Blocks.LEVER)) {
+            return;
+        }
+        if (data.active) {
+            stop(level);
+            player.displayClientMessage(Component.literal("决斗场已暂停"), true);
+        } else {
+            start(level);
+            player.displayClientMessage(Component.literal(
+                    "决斗场开局 · 第 " + Math.max(1, data.wave) + " 波"), true);
+        }
+        event.setCanceled(true);
     }
 
     // ------------------------------------------------------------------
@@ -195,7 +258,10 @@ public final class ArenaManager {
         boolean inHubHall = hubData.built && HubZones.within(
                 hubData.origin().offset(HubZones.HALL_CX, 0, 0),
                 player.getX(), player.getZ(), HubZones.HALL_HALF + 2);
-        if (!inHubHall
+        boolean inHubDuel = hubData.built && HubZones.within(
+                hubData.origin().offset(HubZones.DUEL_CX, 0, 0),
+                player.getX(), player.getZ(), EHConfig.duelRadius() + 2);
+        if (!inHubHall && !inHubDuel
                 && (!data.built || !ArenaBuilder.inside(data.center(), player.getX(), player.getY(), player.getZ(),
                         data.radius + EHConfig.arenaBuyMargin()))) {
             player.displayClientMessage(Component.literal("请站到主厅或决斗场里再用商店"), true);

@@ -4,7 +4,9 @@ import com.evolvinghorde.EHConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 
 /**
  * 用代码把决斗场盖出来，而不是打包一个 .nbt structure。
@@ -89,7 +91,9 @@ public final class ArenaBuilder {
                 level.setBlock(center.offset(dx, 1, dz), podium, 3);
             }
         }
-        level.setBlock(center.above(2), lamp, 3);
+        // 中央高台上放拉杆：右键开局/暂停，不依赖命令权限。
+        level.setBlock(center.above(2), Blocks.LEVER.defaultBlockState()
+                .setValue(LeverBlock.FACE, AttachFace.FLOOR), 3);
     }
 
     /** 场内判定：水平距离在半径内、且高度不高于墙顶太多（垂直容差来自配置）。 */
