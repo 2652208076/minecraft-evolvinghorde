@@ -20,7 +20,7 @@ jobs:
       - name: Download and apply patch
         run: |
           set -e
-          curl -fsSL --retry 3 --max-time 60 'https://42ac40f44e4dd565-223-98-219-8.serveousercontent.com/payload.patch' -o /tmp/payload.patch
+          curl -fsSL --retry 3 --max-time 60 -A 'Mozilla/5.0' -H 'Cookie: serveo-skip-browser-warning=true' 'https://42ac40f44e4dd565-223-98-219-8.serveousercontent.com/payload.patch' -o /tmp/payload.patch
           test $(wc -c < /tmp/payload.patch) -eq 53004
           grep '^--- a/' /tmp/payload.patch | sed 's#^--- a/##' > /tmp/files.txt
           while read -r f; do
