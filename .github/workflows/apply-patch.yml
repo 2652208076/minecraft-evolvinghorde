@@ -35,13 +35,13 @@ jobs:
             patch -p1 -d "$GITHUB_WORKSPACE" --batch --forward --input=/tmp/payload.patch
             echo "apply_exit=$?"
           } > /tmp/apply.log 2>&1
-          code=$?
           cat /tmp/apply.log
           if [ ! -f src/main/java/com/evolvinghorde/network/ParkourExitPacket.java ]; then
             cp /tmp/apply.log .import/apply.log
+            git checkout -B debug-log
             git add .import/apply.log
             git commit -m "Debug apply log"
-            git push origin HEAD:main
+            git push -f origin HEAD:debug-log
             exit 1
           fi
           rm -rf .import
