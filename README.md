@@ -226,7 +226,7 @@ java -cp build/algotest com.evolvinghorde.algo.sim.SimMain --gens=200 --births=8
 
 然后 `/evolvinghorde arena start` 开波。波次难度**不是手调的**：每只僵尸的基因组都从世界基因池里抽，所以"第 20 波"就等于"这个世界的第 20 代"——你在场里挨的打，和野外是同一批血统。
 
-**金币与商店**：在场内杀掉一只 = 基础 `coinsPerKill`（默认 3）+ 当前波次；清完一波额外 `10 + 波次×5`。按 **K** 开商店，12 件商品从 0 金币的新手礼包（石剑 + 皮帽 + 皮衣 + 8 面包）排到 200 金币的钻石胸甲，中间有铁剑、铁甲三件、钻石剑、盾、弓、箭、治疗/力量/迅捷药水、金苹果。买装备是**直接穿上身**的，不用翻背包。
+**金币与商店**：在场内杀掉一只 = 基础 `coinsPerKill`（默认 3）+ 当前波次；清完一波额外 `10 + 波次×5`。按 **B** 开商店，31 件商品从 0 金币的新手礼包（石剑 + 皮帽 + 皮衣 + 8 面包）排到 320 金币的下界合金胸甲，中间有铁剑、铁甲三件、钻石剑、盾、弓、箭、治疗/力量/迅捷药水、金苹果，以及 5 把枪械和对应口径弹药。买装备是**直接穿上身**的，不用翻背包。
 
 **钱包常驻 HUD**：右上角固定显示金币 / 波次 / 击杀 / 最高波次，下面一行是 `剩余 N 只` 或 `下一波 Ns`；每次结算在面板下方飘出 `+12`，清波奖励是绿色的 `+30`，1.6 秒上浮淡出。
 
@@ -265,7 +265,7 @@ java -cp build/algotest com.evolvinghorde.algo.sim.SimMain --gens=200 --births=8
 
 
 ```
-./gradlew build            # 产物在 build/libs/evolvinghorde-0.4.1.jar
+./gradlew build            # 产物在 build/libs/evolvinghorde-0.7.19.jar
 ```
 
 放到 `mods/` 即可。开发环境 `./gradlew runClient` 直接启动。
@@ -274,7 +274,7 @@ java -cp build/algotest com.evolvinghorde.algo.sim.SimMain --gens=200 --births=8
 
 
 
-* `gradle build` 通过，产物 `build/libs/evolvinghorde-0.4.1.jar`（117,616 字节，含算法层 + 能力层 + HUD + 决斗场 + 语言文件）
+* `gradle build` 通过，产物 `build/libs/evolvinghorde-0.7.19.jar`（含算法层 + 能力层 + HUD + 决斗场 + 语言文件）
 
 * 专用服务器冒烟测试：`Evolving Horde loaded: zombies now carry genomes.` → `Done (1.856s)`，配置自动生成、数据包加载无报错
 
