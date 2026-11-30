@@ -37,7 +37,7 @@ jobs:
         run: gradle build --no-daemon --console=plain
 
       # 版本号只从 gradle.properties 读；整合包版本从 pack/modrinth.index.json 读。
-      # 注意：shell 变量与附件名一律用 ASCII（中文包名只放在 json 的 name 里，客户端会显示“决斗场”）。
+      # 注意：shell 变量与附件名一律用 ASCII（中文包名只放在 json 的 name 里，客户端会显示“西郊庄园：进化协议”）。
       - name: Read version, package sources and modpack
         run: |
           set -e
@@ -46,7 +46,7 @@ jobs:
 
           PACK_VER=$(python3 -c 'import json;print(json.load(open("pack/modrinth.index.json"))["versionId"])')
           echo "PACK_VER=$PACK_VER" >> "$GITHUB_ENV"
-          PACK_FILE="duel-arena-$PACK_VER.mrpack"
+          PACK_FILE="westwood-manor-$PACK_VER.mrpack"
           echo "PACK_FILE=$PACK_FILE" >> "$GITHUB_ENV"
 
           git archive --format=zip --prefix=EvolvingHorde-$VER/ -o EvolvingHorde-$VER-source.zip HEAD
@@ -87,14 +87,14 @@ jobs:
             "manifestType": "minecraftModpack",
             "manifestVersion": 1,
             "version": "$PACK_VER",
-            "name": "决斗场",
+            "name": "西郊庄园：进化协议",
             "author": "ZhangLiang",
             "files": [],
             "overrides": "overrides"
           }
           JSON
 
-          PCL_FILE="duel-arena-$PACK_VER-PCL.zip"
+          PCL_FILE="westwood-manor-$PACK_VER-PCL.zip"
           echo "PCL_FILE=$PCL_FILE" >> "$GITHUB_ENV"
           ( cd pcl_build && zip -qr "../$PCL_FILE" . )
           ls -l "$PCL_FILE"
@@ -109,36 +109,38 @@ jobs:
           cp "build/libs/evolvinghorde-$VER.jar" mobile_build/mods/
           cp pcl_build/overrides/mods/tacz-forge-1.20.1-1.2.0-hotfix.jar mobile_build/mods/
 
-          cat > mobile_build/README.txt <<TXT
-          决斗场 · 手机版（安卓 Java 版）
+          cat > mobile_build/README.txt <<'TXT'
+          西郊庄园：进化协议 · 手机版（安卓 Java 版）
           Minecraft 1.20.1 + Forge 47.3.0
-          EvolvingHorde $VER / Pack $PACK_VER · 庄园 3.1
+          EvolvingHorde $VER / Pack $PACK_VER · 庄园 3.1 · Blockpilot 1.4.2
 
           包里有什么
           - mods/evolvinghorde-$VER.jar  进化尸群本体
           - mods/tacz-forge-1.20.1-1.2.0-hotfix.jar  枪械（TaCZ）
           - 不含光影。手机开光影基本卡死，故不提供 Oculus 与 Complementary。
 
+          本版重点
+          - 决斗场商店扩到 31 项：面包、熟牛排、火把、圆石、铁锭等普通物资，外加 AK47、M4A1、Glock 17、M870、Kar98K 和对应口径弹药。
+          - 超平坦首次进入后自动落到庄园北侧出生点；老存档和已有玩家不会被强行迁移。
+          - 主厅 B 键开商店，8 行一页，可滚轮/PageUp/PageDown/方向键翻页。
+
           PojavLauncher 安装
           1. 装好 1.20.1 + Forge 47.3.0 实例，先启动一次到标题界面再退出。
           2. 把 mods 里两个 jar 复制到 .minecraft/mods（Pojav 的实例目录）。
-          3. 重新启动，进世界后站好位置执行 /ehhub build（超平坦会自动建庄园）。
-          4. 主厅北墙十块传送牌可右键直达训练场、决斗场、跑酷塔、迷宫、靶场、水井、图书馆、民兵所、蜂场和庄园主楼；西南角是 23×17 西郊庄园：两层主楼、喷泉前庭、花圃、马车房、葡萄园和庄园主/管家/园丁；主楼地下新增 11×7 酒窖，从主厅西墙爬梯下去，南街到东门还有两排树篱和灯柱。
-          5. 跑酷区扩成双线：标准塔固定 3 段 14 跳（段首检查点，首次 +40 / 破纪录 +20 / 普通 +5）+ 西侧精准线 6 块 1×1 窄台（7 跳，无检查点，首次 +25 / 破纪录 +10 / 普通 +3），两条线独立纪录；老存档可执行 /ehhub parkour 单独重铺。
+          3. 重新启动，进超平坦世界，执行 /ehhub build。
 
           FoldCraftLauncher（FCL）安装
           1. 新建 1.20.1 Forge 47.3.0 实例。
           2. 把两个 jar 放进该实例的 mods 目录（或用 FCL 的“导入整合包”选中本压缩包）。
-          3. 启动后进世界，站好位置执行 /ehhub build（超平坦会自动建庄园）。
+          3. 启动后进超平坦世界，执行 /ehhub build。
 
           手机设置建议
           - 渲染距离 5~6，模拟距离 4，图形 Fancy 关，垂直同步关。
-          - 卡顿明显时先把 TaCZ 那个 jar 移走，只留模组本体，庄园与决斗场照常可玩。
+          - 卡顿明显时先把 TaCZ 那个 jar 移走，只留模组本体，村落与决斗场照常可玩。
           - TaCZ 首次进游戏会加载枪械资源，等十几秒属正常。
-          - 庄园 3.1 是重点更新：主厅西墙爬梯下酒窖，南侧葡萄园，南街到东门有林荫道；主楼仍是 13×9 两层。
           TXT
 
-          MOBILE_FILE="duel-arena-$PACK_VER-Mobile.zip"
+          MOBILE_FILE="westwood-manor-$PACK_VER-Mobile.zip"
           echo "MOBILE_FILE=$MOBILE_FILE" >> "$GITHUB_ENV"
           ( cd mobile_build && zip -qr "../$MOBILE_FILE" . )
           ls -l "$MOBILE_FILE"
@@ -150,7 +152,7 @@ jobs:
       # 删掉历史遗留的坏名字资产（曾因中文变量被吐成空串产生 "-1.0.0.mrpack"）
       - name: Remove stale assets
         run: |
-          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${VER}"
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PACK_VER}"
           IDS=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "$API" \
             | python3 -c 'import sys,json;d=json.load(sys.stdin);print("\n".join(str(a["id"]) for a in d.get("assets",[]) if a["name"].startswith("-")))')
           if [ -z "$IDS" ]; then
@@ -166,14 +168,14 @@ jobs:
       # 重复发同一版本时，把 tag 跟着动到本次提交，避免“Release 内容新、tag 指向旧提交”
       - name: Move tag to this commit
         run: |
-          git tag -f "v$VER"
-          git push -f origin "refs/tags/v$VER"
+          git tag -f "v$PACK_VER"
+          git push -f origin "refs/tags/v$PACK_VER"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VER }}
-          name: v${{ env.VER }} · 决斗场
+          tag_name: v${{ env.PACK_VER }}
+          name: v${{ env.PACK_VER }} · 西郊庄园：进化协议
           body_path: notes.md
           overwrite_files: true
           fail_on_unmatched_files: true
