@@ -20,8 +20,6 @@ jobs:
       - name: Decode and apply patch
         run: |
           set +e
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           {
             echo '--- decode'
             base64 -d .import/payload.b64 > /tmp/payload.patch.gz
@@ -36,15 +34,18 @@ jobs:
             echo "apply_exit=$?"
           } > /tmp/apply.log 2>&1
           cat /tmp/apply.log
+          echo '### Apply log' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/apply.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          one=$(tr '\n' ' ' < /tmp/apply.log | cut -c1-2000)
+          echo "::error title=PatchLog::$one"
           if [ ! -f src/main/java/com/evolvinghorde/network/ParkourExitPacket.java ]; then
-            cp /tmp/apply.log .import/apply.log
-            git checkout -B debug-log
-            git add .import/apply.log
-            git commit -m "Debug apply log"
-            git push -f origin HEAD:debug-log
             exit 1
           fi
           rm -rf .import
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "Apply EvolvingHorde 0.7.19 source patch"
           git push origin HEAD:main
