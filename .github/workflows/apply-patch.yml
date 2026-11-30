@@ -19,14 +19,32 @@ jobs:
           fetch-depth: 0
       - name: Decode and apply patch
         run: |
-          set -e
-          base64 -d .import/payload.b64 > /tmp/payload.patch.gz
-          gunzip -c /tmp/payload.patch.gz > /tmp/payload.patch
-          patch -p1 -d "$GITHUB_WORKSPACE" --dry-run --batch --forward --input=/tmp/payload.patch
-          patch -p1 -d "$GITHUB_WORKSPACE" --batch --forward --input=/tmp/payload.patch
-          rm -rf .import
+          set +e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          {
+            echo '--- decode'
+            base64 -d .import/payload.b64 > /tmp/payload.patch.gz
+            echo "base64_exit=$?"
+            gunzip -c /tmp/payload.patch.gz > /tmp/payload.patch
+            echo "gunzip_exit=$?"
+            echo '--- patch dry-run'
+            patch -p1 -d "$GITHUB_WORKSPACE" --dry-run --batch --forward --input=/tmp/payload.patch
+            echo "dryrun_exit=$?"
+            echo '--- patch apply'
+            patch -p1 -d "$GITHUB_WORKSPACE" --batch --forward --input=/tmp/payload.patch
+            echo "apply_exit=$?"
+          } > /tmp/apply.log 2>&1
+          code=$?
+          cat /tmp/apply.log
+          if [ ! -f src/main/java/com/evolvinghorde/network/ParkourExitPacket.java ]; then
+            cp /tmp/apply.log .import/apply.log
+            git add .import/apply.log
+            git commit -m "Debug apply log"
+            git push origin HEAD:main
+            exit 1
+          fi
+          rm -rf .import
           git add -A
           git commit -m "Apply EvolvingHorde 0.7.19 source patch"
           git push origin HEAD:main
