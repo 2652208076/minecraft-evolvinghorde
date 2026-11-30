@@ -117,18 +117,15 @@ jobs:
 
           ls -lh "$JAR" "EvolvingHorde-$MOD_VER-source.zip" "$PACK_FILE" "$PCL_FILE" "$MOBILE_FILE"
 
+      - name: Collect release notes
+        run: cp versions/README.md notes.md
+
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.PACK_VER }}
           name: v${{ env.PACK_VER }} · 西郊庄园：进化协议
-          body: |
-            ## 西郊庄园：进化协议 1.8.0
-
-            - 新名字与新的整合包身份：西郊庄园：进化协议 / Westwood Manor: Evolution Protocol。
-            - 内置 Blockpilot 1.4.2（Apache-2.0 / MIT）：本地 MCP / CLI，AI 可直接读取状态、背包、容器、方块与实体，执行移动、挖掘、放置、合成与干净截图。
-            - 状态往返本地实测约 12.2 ms（1.0–16.7 ms），不再依赖截屏点鼠标。
-            - 保留庄园 3.1、进化尸群 0.7.14、决斗天梯与跑酷双线；PCL / mrpack / 手机版三包同步。
+          body_path: notes.md
           files: |
             build/libs/evolvinghorde-${{ env.MOD_VER }}.jar
             EvolvingHorde-${{ env.MOD_VER }}-source.zip
