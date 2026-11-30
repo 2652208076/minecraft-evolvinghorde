@@ -19,7 +19,7 @@ jobs:
 
       - name: Download and apply payload
         env:
-          PAYLOAD_URL: https://aka.doubaocdn.com/s/bDmz2hVwo0
+          PAYLOAD_URL: https://aka.doubaocdn.com/s/TH1VkWi6kp
         run: |
           set -e
           curl -fL --retry 3 -o payload.zip "$PAYLOAD_URL"
