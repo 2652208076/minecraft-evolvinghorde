@@ -7,7 +7,6 @@ on:
 
 jobs:
   release:
-    # 只有提交信息里带 [release] 才真的构建发版，平时推源码不触发（避免半截代码把构建卡死）
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     permissions:
@@ -24,8 +23,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # 仓库里只推了 gradle-wrapper.properties，没有 wrapper 的 jar（二进制走不了 API），
-      # 所以直接用 setup-gradle 装一个同版本的 Gradle
       - name: Set up Gradle 8.8
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -36,32 +33,23 @@ jobs:
           GRADLE_OPTS: '-Dorg.gradle.daemon=false -Xmx3g'
         run: gradle build --no-daemon --console=plain
 
-      # 版本号只从 gradle.properties 读；整合包版本从 pack/modrinth.index.json 读。
-      # 注意：shell 变量与附件名一律用 ASCII（中文包名只放在 json 的 name 里，客户端会显示“西郊庄园：进化协议”）。
-      - name: Read version, package sources and modpack
+      - name: Read version and package sources
         run: |
           set -e
           VER=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
           echo "VER=$VER" >> "$GITHUB_ENV"
-
           PACK_VER=$(python3 -c 'import json;print(json.load(open("pack/modrinth.index.json"))["versionId"])')
           echo "PACK_VER=$PACK_VER" >> "$GITHUB_ENV"
-          PACK_FILE="westwood-manor-$PACK_VER.mrpack"
-          echo "PACK_FILE=$PACK_FILE" >> "$GITHUB_ENV"
-
+          echo "PACK_FILE=westwood-manor-$PACK_VER.mrpack" >> "$GITHUB_ENV"
           git archive --format=zip --prefix=EvolvingHorde-$VER/ -o EvolvingHorde-$VER-source.zip HEAD
 
-          # 整合包现场打包：jar 放 overrides/mods/，Modrinth 客户端的 files 必须为空
           rm -rf pack_build
           mkdir -p pack_build/overrides/mods
           cp "build/libs/evolvinghorde-$VER.jar" pack_build/overrides/mods/
           cp pack/modrinth.index.json pack_build/
-          ( cd pack_build && zip -qr "../$PACK_FILE" modrinth.index.json overrides )
+          ( cd pack_build && zip -qr "../westwood-manor-$PACK_VER.mrpack" modrinth.index.json overrides )
+          ls -l build/libs/ "westwood-manor-$PACK_VER.mrpack" EvolvingHorde-$VER-source.zip
 
-          ls -l build/libs/ "$PACK_FILE" EvolvingHorde-$VER-source.zip
-
-      # 离线直装包：把枪械、光影前置、光影本体一起从 Modrinth CDN 拉下来，塞进 PCL 的 overrides。
-      # 附件名保持 ASCII，避免 shell 变量把中文吐成空串。
       - name: Package PCL pack
         run: |
           set -e
@@ -75,6 +63,8 @@ jobs:
             "https://cdn.modrinth.com/data/GchcoXML/versions/iQ1SwGc3/oculus-mc1.20.1-1.8.0.jar"
           curl -fL --retry 3 -o "pcl_build/overrides/mods/embeddium-0.3.31+mc1.20.1.jar" \
             "https://cdn.modrinth.com/data/sk9rgfiA/versions/UTbfe5d1/embeddium-0.3.31%2Bmc1.20.1.jar"
+          curl -fL --retry 3 -o "pcl_build/overrides/mods/blockpilot-1.4.2+1.20.1-forge.jar" \
+            "https://github.com/sparten11740/mc-blockpilot/releases/download/v1.4.2/blockpilot-1.4.2%2B1.20.1-forge.jar"
           curl -fL --retry 3 -o pcl_build/overrides/shaderpacks/ComplementaryReimagined_r5.10.zip \
             "https://cdn.modrinth.com/data/HVnmMxH1/versions/RKfUB9VC/ComplementaryReimagined_r5.10.zip"
 
@@ -94,13 +84,10 @@ jobs:
           }
           JSON
 
-          PCL_FILE="westwood-manor-$PACK_VER-PCL.zip"
-          echo "PCL_FILE=$PCL_FILE" >> "$GITHUB_ENV"
-          ( cd pcl_build && zip -qr "../$PCL_FILE" . )
-          ls -l "$PCL_FILE"
+          echo "PCL_FILE=westwood-manor-$PACK_VER-PCL.zip" >> "$GITHUB_ENV"
+          ( cd pcl_build && zip -qr "../westwood-manor-$PACK_VER-PCL.zip" . )
+          ls -l "westwood-manor-$PACK_VER-PCL.zip"
 
-      # 手机版：只放模组本体 + TaCZ，不带光影（手机开光影基本卡死）。
-      # 安卓 Java 版靠 PojavLauncher / FoldCraftLauncher 跑，包内附安装说明。
       - name: Package mobile pack
         run: |
           set -e
@@ -108,8 +95,9 @@ jobs:
           mkdir -p mobile_build/mods
           cp "build/libs/evolvinghorde-$VER.jar" mobile_build/mods/
           cp pcl_build/overrides/mods/tacz-forge-1.20.1-1.2.0-hotfix.jar mobile_build/mods/
+          cp "pcl_build/overrides/mods/blockpilot-1.4.2+1.20.1-forge.jar" mobile_build/mods/
 
-          cat > mobile_build/README.txt <<'TXT'
+          cat > mobile_build/README.txt <<TXT
           西郊庄园：进化协议 · 手机版（安卓 Java 版）
           Minecraft 1.20.1 + Forge 47.3.0
           EvolvingHorde $VER / Pack $PACK_VER · 庄园 3.1 · Blockpilot 1.4.2
@@ -117,6 +105,7 @@ jobs:
           包里有什么
           - mods/evolvinghorde-$VER.jar  进化尸群本体
           - mods/tacz-forge-1.20.1-1.2.0-hotfix.jar  枪械（TaCZ）
+          - mods/blockpilot-1.4.2+1.20.1-forge.jar  AI 接口（Blockpilot，可按需移除）
           - 不含光影。手机开光影基本卡死，故不提供 Oculus 与 Complementary。
 
           本版重点
@@ -126,12 +115,12 @@ jobs:
 
           PojavLauncher 安装
           1. 装好 1.20.1 + Forge 47.3.0 实例，先启动一次到标题界面再退出。
-          2. 把 mods 里两个 jar 复制到 .minecraft/mods（Pojav 的实例目录）。
+          2. 把 mods 里三个 jar 复制到 .minecraft/mods（Pojav 的实例目录）。
           3. 重新启动，进超平坦世界，执行 /ehhub build。
 
           FoldCraftLauncher（FCL）安装
           1. 新建 1.20.1 Forge 47.3.0 实例。
-          2. 把两个 jar 放进该实例的 mods 目录（或用 FCL 的“导入整合包”选中本压缩包）。
+          2. 把三个 jar 放进该实例的 mods 目录（或用 FCL 的“导入整合包”选中本压缩包）。
           3. 启动后进超平坦世界，执行 /ehhub build。
 
           手机设置建议
@@ -140,16 +129,13 @@ jobs:
           - TaCZ 首次进游戏会加载枪械资源，等十几秒属正常。
           TXT
 
-          MOBILE_FILE="westwood-manor-$PACK_VER-Mobile.zip"
-          echo "MOBILE_FILE=$MOBILE_FILE" >> "$GITHUB_ENV"
-          ( cd mobile_build && zip -qr "../$MOBILE_FILE" . )
-          ls -l "$MOBILE_FILE"
+          echo "MOBILE_FILE=westwood-manor-$PACK_VER-Mobile.zip" >> "$GITHUB_ENV"
+          ( cd mobile_build && zip -qr "../westwood-manor-$PACK_VER-Mobile.zip" . )
+          ls -l "westwood-manor-$PACK_VER-Mobile.zip"
 
-      # 发版说明只维护一份：versions/README.md 直接当 Release 正文
       - name: Collect release notes
         run: cp versions/README.md notes.md
 
-      # 删掉历史遗留的坏名字资产（曾因中文变量被吐成空串产生 "-1.0.0.mrpack"）
       - name: Remove stale assets
         run: |
           API="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${PACK_VER}"
@@ -165,7 +151,6 @@ jobs:
             echo "deleted asset $id -> $code"
           done
 
-      # 重复发同一版本时，把 tag 跟着动到本次提交，避免“Release 内容新、tag 指向旧提交”
       - name: Move tag to this commit
         run: |
           git tag -f "v$PACK_VER"
